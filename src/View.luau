@@ -1,18 +1,20 @@
 local Store=game:GetService("ReplicatedStorage")
-local Tween=game:GetService("TweenService")
-local Debris=game:GetService("Debris")
+local Lighting=game:GetService("Lighting")
+local A=require(Store:WaitForChild("Atlas"))
+local E=require(Store:WaitForChild("Effects"))
+local guardians=Store:WaitForChild("Guardians")
 local R=require(Store:WaitForChild("Rules"))
 local forms=Store:WaitForChild("Fauna")
 local vec,cf,rot,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local pi=math.pi
 local View={}
 local container=Instance.new("Folder")
-container.Name="Divljina"
+container.Name="Wildlife"
 container.Parent=workspace
 local creatures={}
 local sparks={}
-local trees={}
-local lake=workspace:WaitForChild("Laguna"):WaitForChild("Voda")
+local missing={}
+local lake=workspace:WaitForChild("Lagoon"):WaitForChild("Water")
 local worldCamera=workspace.CurrentCamera
 
 local function tile(name,size,tone,material)
@@ -56,124 +58,68 @@ function View.portrait(viewport,path,rank)
     end
 end
 
-for _,tree in workspace:WaitForChild("Gaj"):GetChildren() do
-    local p,size=tree:GetBoundingBox()
-    local pieces={}
-    for _,obj in tree:GetDescendants() do
-        if obj:IsA("BasePart") then table.insert(pieces,obj) end
-    end
-    table.insert(trees,{p=p.Position, radius=math.max(size.X,size.Z)*.51, pieces=pieces, faded=false})
-end
 
-local function fadeTrees(camera,target)
-    local delta=camera-target
-    local length2=delta:Dot(delta)
-    for _,tree in trees do
-        local along=math.clamp((tree.p-target):Dot(delta)/length2,0,1)
-        local fade=(tree.p-(target+delta*along)).Magnitude<tree.radius+3
-        if tree.faded~=fade then
-            tree.faded=fade
-            for _,o in tree.pieces do o.LocalTransparencyModifier=fade and .83 or 0 end
-        end
-    end
-end
-
-local function sparkModel(p)
+local function itemModel(s)
     local m=Instance.new("Model")
-    local shine=tile("Iskra",vec(.97,.97,.97),rgb("FFB52C"))
-    shine.CFrame=cf(p)*rot(.79,.14,.79)
-    shine.Parent=m
-    m.PrimaryPart=shine
-    local glint=tile("Sjaj",vec(.29,.29,.29),rgb("FFFFB9"))
-    glint.CFrame=cf(p+vec(0,.94,0))*rot(.79,.2,.79)
-    glint.Parent=m
-    local ring=tile("Prsten",vec(.29,1.72,1.72),rgb("FFD24E"))
-    ring.Shape=Enum.PartType.Cylinder
-    ring.CFrame=cf(p+vec(0,-.2,0))*rot(0,0,pi/2)
-    ring.Transparency=.77
-    ring.Parent=m
+    m.Name=R.food[s.kind].name
+    local function dot(x,y,z,w,h,d,color,ball)
+        local p=E.part("Piece",vec(w,h,d),color,nil,m)
+        p.CFrame=cf(x,y,z)
+        if ball then p.Shape=Enum.PartType.Ball end
+        return p
+    end
+    local c=R.food[s.kind].color
+    local origin=dot(0,0,0,.1,.1,.1,c)
+    origin.Transparency=1
+    m.PrimaryPart=origin
+    if s.kind=="fruit" then
+        for j=-1,1 do dot(j*.49,math.abs(j)*-.24,0,.91,.91,.91,c,true) end
+        dot(.28,.52,0,.89,.34,.4,"87EE56").CFrame*=rot(0,0,.44)
+    elseif s.kind=="spark" or s.kind=="crown" then
+        dot(0,0,0,.96,.96,.96,c).CFrame*=rot(.74,0,.78)
+        dot(0,1.04,0,.29,.29,.29,"FFFABE").CFrame*=rot(.63,0,.8)
+        if s.kind=="crown" then
+            for j=-1,1 do dot(j*.67,.75,0,.38,1.19,.41,"FF9D46").CFrame*=rot(0,0,-j*.38) end
+        end
+    elseif s.kind=="insect" then
+        dot(0,0,0,.69,.92,.76,c)
+        for _,side in {-1,1} do dot(side*.64,.19,0,.8,.24,.57,"B0F4F8").CFrame*=rot(0,0,side*.57) end
+    else
+        dot(0,0,0,1.45,.65,.78,c)
+        dot(.91,.33,0,.53,.83,.19,"FFDD9E").CFrame*=rot(0,0,-.53)
+        dot(-.52,.24,-.34,.18,.18,.13,"62253B")
+    end
     m.Parent=container
     return m
 end
-
-local function initSparks()
-    if #sparks>0 then return end
-    for i,s in R.spots() do
-        local p=vec(s.x,s.water and -2.4 or 1.65,s.z)
-        sparks[i]={p=p,obj=sparkModel(p)}
-    end
-end
-
-local function popup(p,text,c)
-    local anchor=tile("FX",vec(.1,.1,.1),c)
-    anchor.Transparency=1
-    anchor.CFrame=cf(p)
-    local sign=Instance.new("BillboardGui")
-    sign.Size=UDim2.fromOffset(145,44)
-    sign.AlwaysOnTop=true
-    sign.Parent=anchor
-    local label=Instance.new("TextLabel")
-    label.Size=UDim2.fromScale(1,1)
-    label.BackgroundTransparency=1
-    label.Font=Enum.Font.GothamBlack
-    label.TextColor3=c
-    label.TextStrokeColor3=rgb("142434")
-    label.TextStrokeTransparency=.22
-    label.TextSize=22
-    label.Text=text
-    label.Parent=sign
-    Tween:Create(anchor,TweenInfo.new(.89),{Position=p+vec(0,3,0)}):Play()
-    Tween:Create(label,TweenInfo.new(.35,Enum.EasingStyle.Quad,Enum.EasingDirection.In,.0,false,.51),{TextTransparency=1,TextStrokeTransparency=1}):Play()
-    Debris:AddItem(anchor,1)
-end
-
-local function burst(p,tone,radius)
-    local wave=tile("Val",vec(.18,1,1),tone)
-    wave.Shape=Enum.PartType.Cylinder
-    wave.CFrame=cf(p)*rot(0,0,pi/2)
-    wave.Transparency=.32
-    Tween:Create(wave,TweenInfo.new(.51),{Size=vec(.12,radius*2,radius*2),Transparency=1}):Play()
-    Debris:AddItem(wave,.55)
-    for j=1,12 do
-        local a=j*pi/6
-        local chunk=tile("Prah",vec(.48,.48,.48),tone)
-        chunk.CFrame=cf(p)*rot(a,a,0)
-        local dest=p+vec(math.cos(a),.28+.48*math.sin(j*4)^2,math.sin(a))*radius*.78
-        Tween:Create(chunk,TweenInfo.new(.55),{CFrame=cf(dest)*rot(a,a,2),Transparency=1}):Play()
-        Debris:AddItem(chunk,.6)
-    end
-end
-
-local function sound(key,pitch)
-    local snd=Instance.new("Sound")
-    snd.SoundId="rbxasset://sounds/"..key
-    snd.Volume=.22
-    snd.PlaybackSpeed=pitch
-    snd.Parent=game:GetService("SoundService")
-    snd:Play()
-    Debris:AddItem(snd,2)
-end
-
 function View.effect(me,event,a,b)
     local own=me and creatures[me.id]
     if event=="hit" then
         local target=creatures[a]
-        if target then popup(target.pos+vec(0,3,0),"−"..b,rgb("FFD5A4")) end
-        sound("action_jump_land.mp3",1.38)
+        if target then E.text(target.pos+vec(0,target.s.guard and 7 or 3,0),"−"..b,"FFD5A4") end
+        E.sound("action_jump_land.mp3",1.32)
     elseif event=="spark" then
-        if sparks[b] then popup(sparks[b].p+vec(0,1.8,0),"+"..a.." XP",rgb("FFE676")) end
-        sound("volume_slider.ogg",1.63)
-    elseif event=="evolve" and own then
-        burst(own.pos+vec(0,.45,0),rgb(R.paths[me.path].color),9)
-        for i=1,3 do task.delay((i-1)*.12,sound,"volume_slider.ogg",1+i*.28) end
-    elseif event=="stat" or event=="point" or event=="kill" then
-        sound("volume_slider.ogg",1.34)
-    end
+        local s=A.items[b]
+        E.text(vec(s.x,s.y+1.8,s.z),"+"..a.." XP",R.food[s.kind].color)
+        E.sound("volume_slider.ogg",1.67)
+    elseif event=="trail" then
+        local route=A.trails[me.path]
+        local site=route.gates[a]
+        local p=vec(site.x,site.y,site.z)
+        E.burst(p,route.color,7,14)
+        E.text(p+vec(0,2,0),"+"..b.." XP",route.color)
+        E.sound("volume_slider.ogg",1.05+.13*a)
+    elseif (event=="evolve" or event=="trophy" or event=="reborn") and own then
+        E.burst(own.pos+vec(0,.6,0),R.paths[me.path].color,10,22)
+        for i=1,3 do task.delay((i-1)*.12,E.sound,"volume_slider.ogg",1+i*.28) end
+    elseif event=="stat" or event=="point" or event=="kill" or event=="mark" then
+        E.sound("volume_slider.ogg",1.34)
+    elseif event=="water" then E.sound("action_swim.mp3",1.32)
+    elseif event=="boss" or event=="phase" then E.sound("impact_explosion_03.mp3",.62,.24) end
 end
-
 local function bar(root,s)
     local label=Instance.new("BillboardGui")
-    label.AlwaysOnTop=true
+    label.AlwaysOnTop=false
     label.MaxDistance=61
     label.Size=UDim2.fromOffset(132,31)
     label.StudsOffsetWorldSpace=vec(0,(s.path<=2 and 4.31 or 2.41)*R.size(s.rank),0)
@@ -198,25 +144,40 @@ local function bar(root,s)
     hp.BorderSizePixel=0
     hp.Size=UDim2.fromScale(1,1)
     hp.Parent=back
-    return hp,label
+    return hp,label,name
 end
 
 local function remove(u)
     u.m:Destroy()
     u.shadow:Destroy()
+    if u.crown then u.crown:Destroy() end
+    if u.spirit then u.spirit:Destroy() end
 end
 
 local function make(s,me)
-    local m=model(s.path,s.rank)
+    local m=s.guard and guardians["Guard"..s.guard]:Clone() or model(s.path,s.rank)
     m.Parent=container
     local u={m=m,parts={},s=s,pos=s.pos,dir=s.dir,t=0}
+    if s.spirit then u.spirit=E.spirit(s.path) end
     for _,g in m:GetChildren() do
         if g:IsA("Model") then
             u.parts[g.Name]={model=g,frame=g:GetPivot()}
         end
     end
-    if s.id~=me.id then u.bar,u.label=bar(m.PrimaryPart,s) end
-    local shadow=tile("Sjena",vec(.052,2.3,2.9)*R.size(s.rank),rgb("132638"),"SmoothPlastic")
+    if s.id~=me.id and not s.guard then u.bar,u.label,u.labelName=bar(m.PrimaryPart,s) end
+    if s.medals then
+        local crown=Instance.new("Model")
+        crown.Name="Crown"
+        for i=1,3 do
+            if R.maskHas(s.medals,i) then
+                local gem=E.part("Medallion",vec(.27,.42,.27),A.guardians[i].color,nil,crown)
+                gem.CFrame=cf((i-2)*.56,0,0)*rot(.65,.3,.27)
+            end
+        end
+        crown.Parent=container
+        u.crown=crown
+    end
+    local shadow=tile("Shadow",vec(.052,2.3,2.9)*R.size(s.rank),rgb("132638"),"SmoothPlastic")
     shadow.Shape=Enum.PartType.Cylinder
     shadow.Transparency=.61
     u.shadow=shadow
@@ -224,43 +185,50 @@ local function make(s,me)
     hi.FillTransparency=1
     hi.OutlineTransparency=1
     hi.Enabled=false
+    hi.DepthMode=Enum.HighlightDepthMode.Occluded
     hi.Parent=m
     u.highlight=hi
     return u
 end
 
-function View.sync(me,units,empty)
-    initSparks()
-    local missing={}
+
+function View.sync(me,units,empty,fields)
+    table.clear(missing)
     for _,i in empty do missing[i]=true end
-    for i,item in sparks do
-        item.hidden=missing[i]
-        if item.hidden then item.obj.Parent=nil end
-    end
+    E.sync(fields,me.pos)
     local used={}
     local now=os.clock()
     for _,s in units do
         local u=creatures[s.id]
-        if u and (u.s.rank~=s.rank or u.s.path~=s.path) then
+        if u and (u.s.rank~=s.rank or u.s.path~=s.path or u.s.medals~=s.medals or u.s.spirit~=s.spirit) then
             remove(u)
             u=nil
         end
-        if not u then u=make(s,me) creatures[s.id]=u end
+        if not u then
+            u=make(s,me)
+            u.m:PivotTo(cf(s.pos))
+            creatures[s.id]=u
+            if s.guard then E.burst(s.pos+vec(0,2,0),A.guardians[s.guard].color,17,26) end
+        end
         used[s.id]=true
         if s.swings~=u.s.swings then u.swing=now end
         if s.hits~=u.s.hits then u.hit=now end
+        if s.breach~=u.s.breach then
+            E.burst(s.pos+vec(0,2,0),"9AFBFF",6)
+            E.sound("impact_water.mp3",1.27)
+        end
         if s.casts~=u.s.casts then
-            burst(s.pos+vec(0,.35,0),rgb(R.paths[s.path].color),17)
-            if s.id==me.id then sound("impact_explosion_03.mp3",1.46) end
+            E.burst(s.pos+vec(0,.5,0),R.paths[s.path].color,10)
+            if s.id==me.id then E.sound("impact_explosion_03.mp3",1.46) end
         end
         u.s=s
-        if u.bar then u.bar.Size=UDim2.fromScale(math.clamp(s.hp/s.max,0,1),1) end
+        if u.bar then
+            u.bar.Size=UDim2.fromScale(math.clamp(s.hp/s.max,0,1),1)
+            u.labelName.Text=s.drink and "Drinking" or (s.id<0 and R.paths[s.path].forms[s.rank] or s.name)
+        end
     end
-    for id,u in creatures do
-        if not used[id] then remove(u) creatures[id]=nil end
-    end
+    for id,u in creatures do if not used[id] then remove(u) creatures[id]=nil end end
 end
-
 local function movePart(u,name,pivot,angles)
     local part=u.parts[name]
     if part then part.model:PivotTo(pivot*part.frame*angles) end
@@ -272,9 +240,9 @@ local function animate(u,dt,t,own,dist)
     u.pos=u.pos:Lerp(s.pos,lerp)
     local facing=u.dir:Lerp(s.dir,math.min(dt*17,1))
     u.dir=facing.Magnitude>.05 and facing.Unit or s.dir
-    local under=(u.pos-vec(R.lakeX,u.pos.Y,R.lakeZ)).Magnitude<R.lakeRadius
-    local y=under and -.18 or .19
-    local airborne=s.path>=3
+    local y=A.support(u.pos.X,u.pos.Z,u.pos.Y+.39)+.11
+    if s.path~=3 and y<0 then y=.1 end
+    local airborne=(s.path>=3 or s.swim) and not s.guard
     local walk=s.moving and 1 or 0
     local phase=t*(s.id<0 and 9 or 14)+s.id
     local sway=math.sin(phase)*walk
@@ -282,21 +250,47 @@ local function animate(u,dt,t,own,dist)
     local bounce=airborne and .18*breath or .11*math.abs(sway)+.027*breath
     local lunge=u.swing and math.sin(math.clamp((t-u.swing)/.31,0,1)*pi) or 0
     local pos=u.pos+vec(0,bounce+.05,0)+u.dir*lunge*1.03
-    local pivot=CFrame.lookAt(pos,pos+u.dir)*rot(-.15*lunge,0,.025*sway)
+    local pivot=CFrame.lookAt(pos,pos+u.dir)*rot(-.15*lunge+(s.climb and .68 or 0),0,.025*sway)
+    if u.crown then
+        u.crown:PivotTo(cf(pos+vec(0,(s.path<3 and 3.9 or 2.24)*R.size(s.rank)+breath*.16,0))*rot(0,t,0))
+    end
+    if u.spirit then
+        local side=vec(-u.dir.Z,0,u.dir.X)
+        local aim=pos-u.dir*2.35+side*2.06+vec(0,(s.path<3 and 2.72 or 1.32)+.37*breath,0)
+        if s.path==3 and not s.leap then aim=vec(aim.X,math.min(-.52,aim.Y),aim.Z) end
+        u.follow=u.follow and u.follow:Lerp(aim,1-math.exp(-dt*7)) or aim
+        u.spirit:PivotTo(CFrame.lookAt(u.follow,u.follow+u.dir)*rot(.16*breath,0,math.sin(t*4)*.14))
+    end
+    if s.drink then pivot*=rot(-.24,0,0) end
+    if s.guard and s.guard==2 then pivot+=vec(0,1+breath*.43,0) end
+    if s.rush and t-(u.trail or 0)>.1 then E.burst(pos,"FF7122",2.4,3) u.trail=t end
+    if s.swim and s.moving and t-(u.ripple or 0)>.32 then
+        E.pulse(vec(pos.X,.13,pos.Z),"AAFEFF",2.6)
+        u.ripple=t
+    end
     u.m:PivotTo(pivot)
-    u.shadow.CFrame=cf(u.pos.X,s.path==3 and -8.5 or y,u.pos.Z)*rot(0,0,pi/2)
+    u.shadow.CFrame=cf(u.pos.X,y,u.pos.Z)*rot(0,0,pi/2)
     local hit=u.hit and t-u.hit<.14
-    u.highlight.Enabled=(hit or s.safe or (not own and dist<7)) and true or false
+    u.highlight.Enabled=(hit or s.safe or s.armor or s.phoenix or s.rage or (not own and dist<7)) and true or false
     if u.highlight.Enabled then
         u.highlight.FillColor=rgb("FF554B")
         u.highlight.FillTransparency=hit and .38 or 1
         u.highlight.OutlineTransparency=.24
-        u.highlight.OutlineColor=rgb(s.safe and "7EFAFC" or "FFFDBF")
+        u.highlight.OutlineColor=rgb(s.armor and "9BFF65" or s.rage and "FF6A33" or s.phoenix and "FFE233" or s.safe and "7EFAFC" or "FFFDBF")
     end
     if u.label then u.label.Enabled=dist<29 or (s.id>0 and dist<52) end
     if dist>55 then return end
-    movePart(u,"Head",pivot,rot(.045*breath-.49*lunge,0,.026*breath))
+    movePart(u,"Head",pivot,rot(.045*breath-.49*lunge-(s.drink and .57 or 0),0,.026*breath))
     movePart(u,"Tail",pivot,rot(.06*breath,math.sin(t*6.1+s.id)*(s.path==3 and .5 or .26),0))
+    if s.guard==1 then
+        local lift=u.swing and math.sin(pi*math.clamp((t-u.swing)/1.47,0,1)) or 0
+        movePart(u,"ArmL",pivot,rot(1.75*lift,0,-.14*breath))
+        movePart(u,"ArmR",pivot,rot(1.75*lift,0,.14*breath))
+    elseif s.guard==3 then
+        for j=1,8 do
+            movePart(u,"Tentacle"..j,pivot,rot(.2*math.sin(3*t+j),.19*math.cos(t*2+j),.19*math.sin(3*t+j)))
+        end
+    end
     if s.path<=2 then
         for _,side in {"L","R"} do
             local step=(side=="L" and .49 or -.49)*sway
@@ -318,48 +312,76 @@ function View.camera(target,offset)
     worldCamera.Focus=cf(target)
 end
 
+
 local focus,slow=nil,0
+local params=RaycastParams.new()
+params.FilterType=Enum.RaycastFilterType.Include
+local solids={}
+for _,group in {"Grove","Cavern","Bridges","Mountain","Rocks","SunkenLogs","ValleyFloor","Steps","Temple","Islands"} do
+    table.insert(solids,workspace:WaitForChild(group))
+end
+params.FilterDescendantsInstances=solids
+-- Pull the camera in or move above a low obstruction, never dissolve scenery.
+local function frameCamera(from,offset)
+    local hit=workspace:Raycast(from,offset,params)
+    if not hit then return offset end
+    local best=offset.Unit*math.max(.25,hit.Distance-.66)
+    if hit.Distance<12 then
+        for _,rise in {8,17,29} do
+            local alt=offset*.25+vec(0,rise,0)
+            local obstruction=workspace:Raycast(from,alt,params)
+            if obstruction then alt=alt.Unit*math.max(.25,obstruction.Distance-.6) end
+            if alt.Magnitude>best.Magnitude then best=alt end
+            if best.Magnitude>12 then break end
+        end
+    end
+    return best
+end
+
+local function nearItems(me,t)
+    local origin=me.pos
+    for i,s in A.items do
+        local dx,dz=s.x-origin.X,s.z-origin.Z
+        local d=dx*dx+dz*dz
+        local valid=s.kind=="spark" or s.kind=="crown" and me.path~=4 or R.edible(me.path,s.kind)
+        if valid and not missing[i] and d<97^2 then
+            local obj=sparks[i]
+            if not obj then obj=itemModel(s) sparks[i]=obj end
+            obj:PivotTo(cf(s.x,s.y+.21*math.sin(i+t*2.54),s.z)*rot(0,t*1.48+i,0))
+        elseif sparks[i] then sparks[i]:Destroy() sparks[i]=nil end
+    end
+end
 function View.frame(me,dt,t,offset)
+    E.frame(t)
     local player=creatures[me.id]
     if not player then return end
-    local origin=player.pos
-    lake.LocalTransparencyModifier=(me.path==3 and .7 or .05)
+    lake.LocalTransparencyModifier=me.path==3 and .74 or (me.swim and .22 or .04)
     slow+=dt
-    local refresh=slow>=.067
+    local refresh=slow>.09
     for id,u in creatures do
-        local dist=(u.s.pos-origin).Magnitude
-        if dist<46 or refresh then animate(u,dist<46 and dt or slow,t,id==me.id,dist) end
+        local dist=(u.s.pos-player.pos).Magnitude
+        if dist<58 or refresh then animate(u,dist<58 and dt or slow,t,id==me.id,dist) end
     end
     if refresh then
         slow=0
-        for i,item in sparks do
-            if not item.hidden then
-                local visible=(item.p-origin).Magnitude<91
-                if visible and not item.obj.Parent then item.obj.Parent=container
-                elseif not visible and item.obj.Parent then item.obj.Parent=nil end
-                if visible then
-                    item.obj:PivotTo(cf(item.p+vec(0,.18*math.sin(i+t*2.54),0))*rot(.79,t*1.4,.79))
-                end
-            end
-        end
+        E.route(me,t)
+        nearItems(me,t)
+        Lighting.ClockTime=14.5+3.75*math.sin((workspace:GetServerTimeNow()%720)/720*2*pi)
     end
-    local ideal=player.pos+vec(0,me.path<=2 and 1.53 or .37,0)
-    focus=focus and focus:Lerp(ideal,1-math.exp(-dt*15)) or ideal
-    View.camera(focus,offset)
-    if refresh then fadeTrees(focus+offset,focus) end
+    local ideal=player.pos+vec(0,me.path<=2 and 1.46*R.size(me.rank) or .46,0)
+    if me.swim and me.path<=2 then ideal=player.pos+vec(0,1.87,0) end
+    if focus and (focus-ideal).Magnitude<19 then
+        focus=focus:Lerp(ideal,1-math.exp(-dt*21))
+    else focus=ideal end
+    if workspace:Raycast(ideal,focus-ideal,params) then focus=ideal end
+    View.camera(focus,frameCamera(focus,offset))
 end
-
 function View.clear()
     for id,u in creatures do remove(u) creatures[id]=nil end
-    for _,item in sparks do item.obj.Parent=nil end
-    for _,tree in trees do
-        if tree.faded then
-            tree.faded=false
-            for _,o in tree.pieces do o.LocalTransparencyModifier=0 end
-        end
-    end
+    for i,m in sparks do m:Destroy() sparks[i]=nil end
+    E.clear()
     focus=nil
     lake.LocalTransparencyModifier=0
+    Lighting.ClockTime=15.45
 end
-
 return View

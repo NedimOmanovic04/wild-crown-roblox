@@ -1,6 +1,7 @@
 local Store=game:GetService("ReplicatedStorage")
 local Input=game:GetService("UserInputService")
 local Tween=game:GetService("TweenService")
+local A=require(Store:WaitForChild("Atlas"))
 local R=require(Store:WaitForChild("Rules"))
 local View=require(Store:WaitForChild("View"))
 local rgb,vec,off,rel=Color3.fromHex,Vector2.new,UDim2.fromOffset,UDim2.fromScale
@@ -60,60 +61,60 @@ local function meter(parent,name,x,y,w,h,c)
 end
 
 local root=game:GetService("Players").LocalPlayer:WaitForChild("PlayerGui")
-local top=new("ScreenGui",root,"DivljaKruna",{
+local top=new("ScreenGui",root,"WildCrown",{
     IgnoreGuiInset=true,ResetOnSpawn=false,DisplayOrder=20,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
 })
-local overlay=new("ScreenGui",root,"Lov",{
+local overlay=new("ScreenGui",root,"Hunt",{
     ResetOnSpawn=false,DisplayOrder=10,Enabled=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
 })
-local menu=layer(top,"Izbor",rel(0,0),rel(1,1),"061524",nil,.43)
+local menu=layer(top,"Choose",rel(0,0),rel(1,1),"061524",nil,.43)
 local shade=gradient(menu,"FFFFFF","FFFFFF")
 shade.Transparency=NumberSequence.new({
     NumberSequenceKeypoint.new(0,.02),NumberSequenceKeypoint.new(.49,.28),NumberSequenceKeypoint.new(1,0)
 })
-local board=layer(menu,"Putevi",rel(.5,.51),off(950,566),ink,nil,1,middle)
+local board=layer(menu,"Paths",rel(.5,.51),off(950,566),ink,nil,1,middle)
 local zoom=scale(board)
-local header=layer(board,"Naslov",UDim2.new(.5,0,0,0),off(600,152),ink,nil,1,vec(.5,0))
-local mark=layer(header,"Kruna",off(300,20),off(46,25),ink,nil,1,middle)
+local header=layer(board,"Title",UDim2.new(.5,0,0,0),off(600,152),ink,nil,1,vec(.5,0))
+local mark=layer(header,"Crown",off(300,20),off(46,25),ink,nil,1,middle)
 for j=-1,1 do
-    local tip=layer(mark,"Vrh",off(23+j*15,j==0 and 5 or 11),off(12,12),gold,2,0,middle)
+    local tip=layer(mark,"Tip",off(23+j*15,j==0 and 5 or 11),off(12,12),gold,2,0,middle)
     tip.Rotation=45
-    local tooth=layer(mark,"Zub",off(23+j*13,17),off(10,14),gold,2,0,middle)
+    local tooth=layer(mark,"Prong",off(23+j*13,17),off(10,14),gold,2,0,middle)
     tooth.Rotation=-j*22
 end
-layer(mark,"Rub",off(6,21),off(34,5),gold,2)
-local title=label(header,"DIVLJA KRUNA",0,38,600,74,63,cream,heavy)
+layer(mark,"Trim",off(6,21),off(34,5),gold,2)
+local title=label(header,"WILD CROWN",0,38,600,74,63,cream,heavy)
 title.TextStrokeColor3=rgb("173246")
 title.TextStrokeTransparency=.33
 gradient(title,"FFFBEA","FFD571")
-label(header,"IZABERI PUT EVOLUCIJE",0,114,600,25,19,cream,heavy)
-for _,x in {97,431} do layer(header,"Linija",off(x,126),off(72,2),gold,2,.32) end
+label(header,"GUARDIANS OF THE VALE",0,112,600,29,23,cream,heavy)
+for _,x in {97,431} do layer(header,"Rule",off(x,126),off(72,2),gold,2,.32) end
 
-local cards,portraits={},{}
+local cards,portraits,earned={},{},{}
 for i,path in R.paths do
-    local card=button(board,"Put"..i,"",0,0,222,306,"FFFFFF")
+    local card=button(board,"Path"..i,"",0,0,222,306,"FFFFFF")
     card.AutoButtonColor=false
     card.AnchorPoint=middle
     local cardScale=scale(card)
     local edge=outline(card,path.color,.22,2)
     local bg=gradient(card,({"684036","3C5545","205575","6F4A35"})[i],"102338")
     bg.Offset=vec(0,-.1)
-    local num=layer(card,"RedniBroj",off(13,13),off(29,29),ink,9,.32)
+    local num=layer(card,"Number",off(13,13),off(29,29),ink,9,.32)
     label(num,tostring(i),0,0,29,29,15,path.color,heavy)
-    local circle=layer(card,"Mjesec",off(111,97),off(133,133),path.color,90,.88,middle)
+    local circle=layer(card,"Moon",off(111,97),off(133,133),path.color,90,.88,middle)
     outline(circle,path.color,.8,1.3)
     for j=1,7 do
         local angle=j*2.4
         local d=j%2==0 and 4 or 6
-        local spark=layer(card,"Sjaj",off(110+83*math.cos(angle),98+69*math.sin(angle)),off(d,d),path.color,1,.27)
+        local spark=layer(card,"Glow",off(110+83*math.cos(angle),98+69*math.sin(angle)),off(d,d),path.color,1,.27)
         spark.Rotation=45
     end
-    local vp=new("ViewportFrame",card,"Lik",{Size=off(220,186),Position=off(1,4),BackgroundTransparency=1})
+    local vp=new("ViewportFrame",card,"Form",{Size=off(220,186),Position=off(1,4),BackgroundTransparency=1})
     portraits[i]=View.portrait(vp,i,6)
     label(card,path.title,0,187,222,33,23,cream,heavy)
     label(card,path.forms[1].."  →  "..path.forms[6],0,218,222,25,16,path.color)
-    local cta=layer(card,"Izbor",off(15,254),off(192,37),path.color,10)
-    label(cta,"IZABERI",0,0,192,37,16,ink,heavy)
+    local cta=layer(card,"Choose",off(15,254),off(192,37),path.color,10)
+    label(cta,"PLAY",0,0,192,37,16,ink,heavy)
     local function hover(state)
         Tween:Create(cardScale,TweenInfo.new(.15),{Scale=state and 1.043 or 1}):Play()
         edge.Transparency=state and 0 or .22
@@ -124,82 +125,132 @@ for i,path in R.paths do
         if UI.send then UI.send("choose",i) hover(false) end
     end)
     cards[i]=card
+    earned[i]=label(card,"★",177,12,34,29,20,gold,heavy)
+    earned[i].Visible=false
 end
-local tip=label(board,touch and "Dodirni put kojim želiš krenuti." or "Klikni na kartu ili pritisni broj od 1 do 4.",0,0,650,32,17,cream)
+local tip=label(board,touch and "Tap a path to start your adventure." or "Choose your path    •    Click a card or press 1 – 4",0,0,650,32,17,cream)
 tip.AnchorPoint=vec(.5,0)
 tip.TextStrokeTransparency=.5
 
-local hud=layer(overlay,"Status",off(14,9),off(286,122),ink,16,.055)
-local hudScale=scale(hud)
-outline(hud,"93B6C9",.62)
-local badge=layer(hud,"Broj",off(13,14),off(36,36),gold,12)
-local rank=label(badge,"1",0,0,36,36,22,ink,heavy)
-local name=label(hud,"",60,8,214,25,20,cream,heavy,true)
-local nextForm=label(hud,"",60,33,209,18,15,muted,bold,true)
-local hp=meter(hud,"HP",15,63,170,10,"64E4AF")
-local xp=meter(hud,"XP",15,85,170,9,gold)
-local energy=meter(hud,"Energija",15,106,170,5,"6AD6FF")
-local hpText=label(hud,"",193,56,85,20,15,"86EFBD",bold,true)
-local xpText=label(hud,"",193,79,87,19,15,gold,bold,true)
-label(hud,"Energija",193,99,88,17,14,"8CDBFE",bold,true)
 
-local info=layer(overlay,"Opcije",UDim2.new(1,-14,0,10),off(146,83),ink,nil,1,vec(1,0))
+local map=require(Store:WaitForChild("Map"))(overlay,layer,button,label,scale,outline)
+local hud=layer(overlay,"Status",off(12,7),off(258,160),ink,17,.066)
+local hudScale=scale(hud)
+outline(hud,"98D9D2",.62)
+local badge=layer(hud,"Stage",off(12,11),off(37,37),gold,12)
+local rank=label(badge,"1",0,0,37,37,21,ink,heavy)
+local name=label(hud,"",58,7,192,23,19,cream,heavy,true)
+local nextForm=label(hud,"",58,30,198,19,14,muted,bold,true)
+local rows={}
+for j,data in {{"Health","69E3AA"},{"XP",gold},{"Food","FFA66C"},{"Water","76DAFC"},{"Power","C4ACFF"}} do
+    local y=47+(j-1)*21
+    local h=label(hud,j==5 and "Stamina" or data[1],12,y+5,69,21,14,data[2],bold,true)
+    local fill=meter(hud,data[1],80,y+12,95,8,data[2])
+    local value=label(hud,"",177,y+6,77,19,14,cream)
+    rows[j]={fill,value,h,data[2]}
+end
+
+local info=layer(overlay,"Options",UDim2.new(1,-12,0,7),off(158,163),ink,nil,1,vec(1,0))
 local infoScale=scale(info)
-local swap=button(info,"Put","Promijeni put",0,0,146,39,ink)
-outline(swap,muted,.55)
-local score=label(info,"",0,44,146,26,15,cream)
-score.TextStrokeTransparency=.17
-local confirm=layer(overlay,"Potvrda",rel(.5,.48),off(388,169),ink,20,.02,middle)
+local open=button(info,"Map",touch and "Map" or "M   Map",0,0,158,37,"164457")
+outline(open,"6ADFDD",.37)
+local pointsBtn=button(info,"Skills",touch and "Skills" or "B   Skills",0,44,158,36,ink)
+outline(pointsBtn,muted,.62)
+local swap=button(info,"Path","Switch path",0,87,158,33,ink)
+swap.TextSize=14
+local score=label(info,"",0,125,158,23,15,cream)
+score.TextStrokeTransparency=.12
+local confirm=layer(overlay,"Confirm",rel(.5,.48),off(388,169),ink,20,.02,middle)
 local confirmScale=scale(confirm)
 confirm.ZIndex=8
 outline(confirm,gold,.4)
 confirm.Visible=false
-label(confirm,"Promijeniti put?",0,15,388,34,23,gold,heavy)
-label(confirm,"Krećeš od prvog stadija. Nadogradnje ostaju.",0,57,388,30,15,cream)
-local cancel=button(confirm,"Ostani","Ostani",20,102,167,45,"385265")
-local go=button(confirm,"Odlazak","Promijeni",201,102,167,45,"A84D3D")
+label(confirm,"Switch paths?",0,15,388,34,23,gold,heavy)
+label(confirm,"Start at stage 1 and keep your upgrades.",0,57,388,30,15,cream)
+local cancel=button(confirm,"Stay","Stay",20,102,167,45,"385265")
+local go=button(confirm,"Leave","Switch",201,102,167,45,"A84D3D")
 swap.Activated:Connect(function() confirm.Visible=not confirm.Visible end)
 cancel.Activated:Connect(function() confirm.Visible=false end)
 go.Activated:Connect(function() confirm.Visible=false UI.send("menu") end)
 
-local toast=layer(overlay,"Vijest",UDim2.new(.5,0,0,17),off(420,64),ink,16,.08,vec(.5,0))
+
+local toast=layer(overlay,"Compass",UDim2.new(.5,0,0,7),off(410,59),ink,15,.09,vec(.5,0))
 local toastScale=scale(toast)
-local notice=label(toast,"",0,5,420,31,20,gold,heavy)
-local note=label(toast,"",0,35,420,22,14,cream)
-toast.ZIndex=5
+local notice=label(toast,"",0,3,410,26,19,gold,heavy)
+local note=label(toast,"",0,30,410,23,15,cream)
+local arrow=label(toast,"▲",12,4,24,24,18,sea,heavy)
+local bossBar=meter(toast,"Boss",12,54,386,5,"FF6C5F")
+bossBar.Parent.Visible=false
 local toastEnd=0
+local active,warning
 function UI.message(main,small,duration)
     notice.Text,note.Text=main,small or ""
-    toast.Visible=true
-    toastEnd=os.clock()+(duration or 2.4)
+    arrow.Visible=false
+    toastEnd=os.clock()+(duration or 2.45)
 end
 
-local actions=layer(overlay,"Komande",UDim2.new(.5,0,1,-16),off(710,53),ink,16,.10,vec(.5,1))
+local actions=layer(overlay,"Controls",UDim2.new(.5,0,1,-10),off(774,60),ink,16,.065,vec(.5,1))
 local actionsScale=scale(actions)
-local control=label(actions,"",0,0,710,31,17,cream)
-local skill=label(actions,"",0,28,710,19,15,gold)
-actions.Visible=not touch
-
-local panel=layer(overlay,"Bodovi",UDim2.new(1,-14,.5,10),off(196,184),ink,14,.07,vec(1,.5))
+local control=label(actions,"",0,4,774,25,16,cream)
+local skill=label(actions,"",0,29,774,25,15,gold)
+local panel=layer(overlay,"Progress",rel(.5,.485),off(552,376),ink,20,.01,middle)
+panel.ZIndex=12
+panel.Active=true
+outline(panel,gold,.35)
 local panelScale=scale(panel)
 panel.Visible=false
-local points=label(panel,"",0,5,196,32,16,gold,heavy)
+local points=label(panel,"",21,12,462,34,22,gold,heavy,true)
 local upgrades={}
-for i,text in {"Život","Snaga","Brzina"} do
-    local b=button(panel,"Stat"..i,"",10,38+(i-1)*44,176,37)
-    b.TextSize=15
+for i,text in R.skills do
+    local b=button(panel,"Stat"..i,"",19+(i-1)%2*264,55+math.floor((i-1)/2)*51,250,44,"284657")
     b.Activated:Connect(function() UI.send("up",i) end)
     upgrades[i]={b,text}
 end
-
-local touchPad=layer(overlay,"Dodir",UDim2.new(1,-16,1,-22),off(223,153),ink,nil,1,vec(1,1))
+local description=label(panel,"",22,157,508,42,15,muted)
+description.TextWrapped=true
+local skillTitle=label(panel,"",22,209,508,23,17,sea,heavy,true)
+local skillDescription=label(panel,"",22,234,508,22,16,cream,bold,true)
+local otherTitle=label(panel,"",22,267,508,23,17,sea,heavy,true)
+local otherDescription=label(panel,"",22,291,508,22,16,cream,bold,true)
+local mission=label(panel,"",22,325,507,37,15,gold)
+mission.TextWrapped=true
+local closePanel=button(panel,"Close","×",495,12,38,34)
+local function dismiss()
+    panel.Visible=false
+    confirm.Visible=false
+    if map.visible() then map.toggle() end
+end
+local function neutral()
+    UI.keys={}
+    if UI.release then UI.release() end
+end
+function UI.book()
+    if not active or active.respawn>0 then return end
+    local show=not map.visible()
+    dismiss()
+    neutral()
+    if show then map.toggle() end
+end
+function UI.stats()
+    if not active or active.respawn>0 then return end
+    local show=not panel.Visible
+    dismiss()
+    neutral()
+    panel.Visible=show
+end
+function UI.modal() return panel.Visible or map.visible() or confirm.Visible end
+open.Activated:Connect(UI.book)
+pointsBtn.Activated:Connect(UI.stats)
+closePanel.Activated:Connect(dismiss)
+swap.Activated:Connect(neutral)
+local touchPad=layer(overlay,"Touch",UDim2.new(1,-16,1,-22),off(223,153),ink,nil,1,vec(1,1))
 local touchScale=scale(touchPad)
 touchPad.Visible=touch
-local pad=layer(overlay,"Kretanje",UDim2.new(0,27,1,-27),off(140,140),ink,80,.38,vec(0,1))
+local pad=layer(overlay,"Movement",UDim2.new(0,27,1,-27),off(140,140),ink,80,.38,vec(0,1))
 local padScale=scale(pad)
 pad.Visible=touch
 pad.Active=true
-local knob=layer(pad,"Smjer",rel(.5,.5),off(51,51),"F6E9BC",55,.14,middle)
+local knob=layer(pad,"Compass",rel(.5,.5),off(51,51),"F6E9BC",55,.14,middle)
 local drag
 local function slide(input)
     local offset=vec(input.Position.X,input.Position.Y)-pad.AbsolutePosition-pad.AbsoluteSize/2
@@ -219,7 +270,7 @@ local function touchKey(key,str,x,y,w,h,c)
     b.InputBegan:Connect(function(i)
         if i.UserInputType==Enum.UserInputType.Touch then
             UI.keys[key]=true
-            if key=="attack" or key=="jump" or key=="skill" then UI.send(key) end
+            if key=="attack" or key=="jump" or key=="skill" or key=="second" then UI.send(key) end
         end
     end)
     b.InputEnded:Connect(function(i)
@@ -227,20 +278,36 @@ local function touchKey(key,str,x,y,w,h,c)
     end)
     return b
 end
-touchKey("attack","Napad",127,81,93,70,"AA5538")
+touchKey("attack","Attack",127,81,93,70,"AA5538")
 touchKey("run","Sprint",31,98,87,53,ink)
-local high=touchKey("jump","Skok",139,20,81,53,ink)
-local low=touchKey("down","Dolje",51,35,78,52,ink)
-local magic=touchKey("skill","Moć",15,-31,110,52,"634393")
-local respawn=layer(overlay,"Povratak",rel(.5,.49),off(397,95),ink,16,.06,middle)
+local high=touchKey("jump","Jump",139,20,81,53,ink)
+local low=touchKey("down","Down",51,35,78,52,ink)
+local magic=touchKey("skill","Skill",38,-25,85,50,"634393")
+local extra=touchKey("second","Skill 2",136,-35,85,48,"8E5041")
+local drinkKey=touchKey("drink","Drink", -47,95,70,57,"176B8C")
+local respawn=layer(overlay,"Respawn",rel(.5,.49),off(397,95),ink,16,.06,middle)
 local respawnScale=scale(respawn)
 local returned=label(respawn,"",0,11,397,38,21,gold,heavy)
 local cause=label(respawn,"",0,49,397,30,15,cream)
 respawn.Visible=false
 
+
+local lessons={"Find food", "Drink at the riverbank", "Hunt your first animal", "Discover a landmark", "Land an ambush attack", "Reach the crown on the steps"}
+local function progress(s)
+    for i,text in lessons do
+        if i==2 and s.path==3 then text="Dive 5 studs down" end
+        if not R.maskHas(s.quests,i) and (i~=6 or s.path<3) then return text end
+    end
+    return "Defeat a guardian for a trophy"
+end
 local lastSize
 function UI.resize()
     local size=workspace.CurrentCamera.ViewportSize
+    -- A hidden Studio test or a minimized player may report 1x1.
+    if size.X<240 or size.Y<180 then
+        if lastSize then return end
+        size=vec(1366,768)
+    end
     if size==lastSize then return end
     lastSize=size
     local narrow=size.X/size.Y<1.19
@@ -253,83 +320,177 @@ function UI.resize()
     end
     tip.Position=UDim2.new(.5,0,1,-44)
     zoom.Scale=math.min((size.X-18)/w,(size.Y-34)/h,1.65)
-    local unit=math.clamp(math.min(size.X/975,size.Y/480),.62,1.34)
-    for _,s in {hudScale,infoScale,panelScale} do s.Scale=unit end
-    actionsScale.Scale=math.min((size.X-20)/710,unit*1.065)
-    toastScale.Scale=math.min(size.X/462,math.max(.7,unit))
+
+    local unit=math.clamp(math.min(size.X/976,size.Y/495),.59,1.32)
+    hudScale.Scale=unit
+    infoScale.Scale=unit
+    panelScale.Scale=math.min((size.X-26)/552,(size.Y-83)/376,1.25)
+    actionsScale.Scale=math.min((size.X-22)/774,unit*1.05)
+    local space=(size.X-416*unit-45)/410
+    toastScale.Scale=math.max(.62,math.min(unit*1.1,space))
+    toast.Position=space<.62 and UDim2.new(.5,0,0,165*unit+14) or UDim2.new(.5,50*unit,0,7)
     confirmScale.Scale=math.min(size.X/428,math.max(.8,unit))
     respawnScale.Scale=confirmScale.Scale
-    local space=size.X-432*unit-50
-    if space<420*toastScale.Scale then
-        toast.Position=UDim2.new(.5,0,0,125*unit+13)
-    else
-        toast.Position=UDim2.new(.5,70*unit,0,14)
-    end
-    touchScale.Scale=math.clamp(math.min(size.X/640,size.Y/483),.65,1.33)
+    touchScale.Scale=math.clamp(math.min(size.X/722,size.Y/581),.61,1.22)
     padScale.Scale=touchScale.Scale
+    map.resize(size)
+    if touch then
+        actions.Visible=false
+        pad.Position=UDim2.new(0,14,1,-13)
+        touchPad.Position=UDim2.new(1,-13,1,-12)
+    end
 end
 
-function UI.inMenu(active)
-    top.Enabled=active
-    overlay.Enabled=not active
-    confirm.Visible=false
-    toast.Visible=false
+function UI.journal(book)
+    for i,star in earned do star.Visible=R.maskHas(book.forms,i) end
+end
+function UI.inMenu(on)
+    top.Enabled=on
+    overlay.Enabled=not on
+    dismiss()
+    toastEnd=0
+    active,warning=nil,nil
+    map.reset()
     UI.keys={}
     UI.stick=vec(0,0)
     drag=nil
     knob.Position=rel(.5,.5)
 end
 
-function UI.event(me,event,x)
+function UI.event(me,event,x,n)
     if event=="evolve" then
-        UI.message(R.paths[me.path].forms[x],x==6 and "Završni oblik! Izaberi nadogradnju." or "Novi stadij  •  Zdravlje je obnovljeno",2.5)
-    elseif event=="point" then UI.message("Novi bod","Odaberi nadogradnju za svog bossa.")
-    elseif event=="kill" and os.clock()>toastEnd then UI.message("Uspješan lov","+"..x.." XP",1.45)
-    elseif event=="down" then cause.Text="Poražen od  •  "..x
-    elseif event=="wait" then UI.message("U borbi si","Pričekaj tri sekunde nakon udarca.")
+        UI.message(R.paths[me.path].forms[x],x==6 and "Final form  •  Your ultimate is ready!" or "Evolved  •  Health restored",2.5)
+    elseif event=="point" then UI.message("Skill point earned","Open Skills to spend your point.")
+    elseif event=="stat" then UI.message(R.skills[x].." +1","Upgrade equipped.")
+    elseif event=="lesson" then UI.message("Challenge complete","+"..n.." XP",1.6)
+    elseif event=="kill" and os.clock()>toastEnd then UI.message("Successful hunt","+"..x.." XP",1.45)
+    elseif event=="wait" then UI.message("Still in combat","Wait three seconds after combat.")
+    elseif event=="trail" then
+        local route=A.trails[me.path]
+        if x==#route.gates then
+            UI.message("Meet "..route.spirit.."!","Trail complete   •   +"..n.." XP",3.3)
+        elseif os.clock()>toastEnd then
+            UI.message(route.name.."  "..x.."/"..#route.gates,"+"..n.." XP   •   Stamina restored",1.25)
+        end
+    elseif event=="mark" then UI.message(A.marks[x].name,"Discovered   +"..n.." XP")
+    elseif event=="ambush" then UI.message("Ambush!","Bonus damage on your first hit")
+    elseif event=="need" then
+        map.need(x)
+        UI.message(x=="food" and "Find food!" or "Find water!","Follow the arrow to the nearest source.")
+    elseif event=="water" then UI.message("Thirst quenched","Water restored.",1.15)
+    elseif event=="boss" then UI.message(A.guardians[x].name,"The guardian wakes. Dodge the red zones!",1.95)
+    elseif event=="phase" then UI.message("Phase two","Attacks are getting faster!",.87)
+    elseif event=="trophy" then UI.message("Trophy  •  "..A.guardians[x].name,"+"..n.." XP   •   Medallion unlocked",3.3)
+    elseif event=="closer" then UI.message("No prey nearby","Move closer to call your pack.",1.35)
+    elseif event=="reborn" then UI.message("Phoenix reborn","Health restored.")
+    elseif event=="power" then
+        UI.message(x==1 and R.paths[me.path].skill or R.paths[me.path].second,R.abilities[me.path][x],1.2)
     end
 end
 
-function UI.update(s)
+local alerts={impact="Get out of the red circle!",line="Dodge sideways out of the red lane!",frost="Dodge the ice!",ring="Enter the teal circle or leave the ring!",surge="Swim out of the vortex!"}
+local function row(i,n,max,txt)
+    rows[i][1].Size=rel(math.clamp(n/max,0,1),1)
+    rows[i][2].Text=txt
+    local danger=(i==3 or i==4 or i==1) and n<max*.26
+    rows[i][1].BackgroundColor3=rgb(danger and "FF585B" or rows[i][4])
+end
+local function actionHint(s)
+    if s.drink>0 then return "Drinking  •  "..math.floor(s.drink/.012).."%" end
+    if s.tired then return "Tired  •  Stand still to recover faster" end
+    if s.climb then return "Climbing  •  Hold forward and jump" end
+    if s.hidden then return "Hidden  •  Strike for bonus damage" end
+    if s.cover then return "In cover  •  Stay still to hide" end
+    if s.canDrink and s.path~=3 and (s.water<90 or not R.maskHas(s.quests,2)) then return touch and "Stand still and hold Drink" or "Stand still and hold G to drink" end
+    if s.swim and s.path<=2 then return "Swimming" end
+    if s.path==3 and s.pos.Y> -4.2 then return touch and "Leap near shore" or "Space  •  Leap from water" end
+    if s.points>0 then return touch and "Spend a point in Skills" or "B  •  Upgrade available" end
+    if map.target=="trail" and s.trail<#A.trails[s.path].gates then
+        return "Follow the rings to meet "..A.trails[s.path].spirit
+    end
+    return progress(s)
+end
+local function status(s,yaw)
+    local boss=s.boss
+    bossBar.Parent.Visible=boss~=nil
+    if boss then
+        local g=A.guardians[boss.id]
+        bossBar.Size=rel(boss.hp/boss.max,1)
+        if warning then toastEnd=0 end
+        if os.clock()>=toastEnd then
+            arrow.Visible=false
+            notice.Text=g.name.."  ·  "..boss.hp.." / "..boss.max
+            note.Text=warning or (boss.open and "Strike now!   •   +30% damage" or (boss.rage and "Phase two  •  Faster attacks" or "Team up  •  PvP is off in this fight"))
+            note.TextColor3=rgb(warning and "FFAB8E" or boss.open and sea or cream)
+        end
+    elseif os.clock()>=toastEnd then
+        local target,dir=map.guide(s,yaw)
+        note.TextColor3=rgb(cream)
+        arrow.Visible=target~=nil
+        if dir then arrow.Rotation=dir end
+        notice.Text=target or A.zone(s.pos.X,s.pos.Z)
+        note.Text=actionHint(s)
+    end
+end
+function UI.update(s,empty,fields,yaw)
+    active=s
+    map.sync(s,empty)
+    warning=nil
+    for _,f in fields do
+        if f.enemy and s.boss and s.boss.id==f.enemy then warning=alerts[f.kind] break end
+    end
     local path=R.paths[s.path]
     local boss=s.rank==6
     local fly=s.path>=3
-    local full=s.mods[1]+s.mods[2]+s.mods[3]+s.points>=3*R.bonusLimit
+    local full=R.progress(s)>=R.bonusLimit*4
     name.Text=path.forms[s.rank]
     rank.Text=tostring(s.rank)
     badge.BackgroundColor3=rgb(path.color)
-    nextForm.Text=boss and "Završni oblik" or "Slijedi  •  "..path.forms[s.rank+1]
-    hp.Size=rel(s.health/s.max,1)
-    hpText.Text=s.health.." / "..s.max
-    xp.Size=rel((boss and full) and 1 or s.xp/R.costs[s.rank],1)
-    xpText.Text=(boss and full) and "MAX" or s.xp.."/"..R.costs[s.rank].." XP"
-    energy.Size=rel(s.energy/100,1)
-    score.Text="Ulov  "..s.kills..(s.shield>0 and "  •  Štit "..math.ceil(s.shield) or "")
-    control.Text="WASD   Kretanje    •    Shift   Sprint    •    F   Napad    •    "..(fly and "Space / Ctrl   Visina" or "Space   Skok")
-    skill.Text=boss and ("E   "..path.skill..(s.cooldown>0 and "   •   "..math.ceil(s.cooldown).." s" or "   •   Spremno"))
-        or "Skupi zlatne iskre i lovi životinje za XP"
-    panel.Visible=boss and s.points>0 and s.respawn<=0
-    if panel.Visible then
-        points.Text="Bodovi  •  "..s.points
-        for i,row in upgrades do
-            row[1].Text=i.."    "..row[2].."   "..s.mods[i].."/"..R.bonusLimit..(s.mods[i]<R.bonusLimit and "   +" or "")
-        end
+    nextForm.Text=boss and "Final form" or "Next · "..path.forms[s.rank+1]
+    row(1,s.health,s.max,s.health.."/"..s.max)
+    row(2,full and boss and R.costs[s.rank] or s.xp,R.costs[s.rank],full and boss and "MAX" or s.xp.."/"..R.costs[s.rank])
+    row(3,s.food,100,s.food.."%")
+    row(4,s.water,100,s.water.."%")
+    row(5,s.energy,s.limit,s.tired and "Tired" or s.energy.."/"..s.limit)
+    score.Text=s.boss and "Team fight" or (s.truce>0 and "PvP in "..math.ceil(s.truce).." s" or "Hunts  "..s.kills..(s.shield>0 and "  ·  Shield "..math.ceil(s.shield) or ""))
+    pointsBtn.Text=(touch and "" or "B   ").."Skills"..(s.points>0 and "  +"..s.points or "")
+    pointsBtn.BackgroundColor3=rgb(s.points>0 and "995323" or ink)
+    control.Text="WASD  Move    •    Shift  Sprint    •    F  Attack    •    "..(s.path==3 and "Space  Leap    •    Ctrl  Dive" or (fly and "Space / Ctrl  Fly    •    G  Drink" or "Space  Jump / Climb    •    G  Drink"))
+    if s.rank>=3 then
+        skill.Text="E   "..path.skill..(s.cooldown>0 and "  "..math.ceil(s.cooldown).." s" or "  ✓").."      •      R   "..path.second..(not boss and "  (Stage 6)" or (s.other>0 and "  "..math.ceil(s.other).." s" or "  ✓"))
+    else
+        skill.Text="Quest  ·  "..progress(s).."     /     Skill at stage 3"
     end
-    high.Text=fly and "Gore" or "Skok"
+    if panel.Visible then
+        points.Text="Skill points   ·   "..s.points..""
+        for i,item in upgrades do
+            item[1].Text=i.."   "..item[2].."   "..s.mods[i].."/5"..(s.mods[i]<5 and s.points>0 and "   +" or "")
+            item[1].TextColor3=rgb(s.mods[i]<5 and s.points>0 and gold or cream)
+        end
+        description.Text="Earn points at stages 2, 4 and 6, then every 220 XP. Each stamina upgrade adds 22 energy."
+        skillTitle.Text=(touch and "I   " or "E   ")..path.skill..(s.rank<3 and "  ·  Stage 3" or "  ·  Cooldown "..(boss and "8" or "11").." s")
+        skillDescription.Text=s.path==1 and s.rank<6 and "One wolf hunts your target. Unlock the pack at stage 6." or R.abilities[s.path][1]
+        otherTitle.Text=(touch and "II   " or "R   ")..path.second.."  ·  Stage 6"
+        otherDescription.Text=R.abilities[s.path][2]
+        mission.Text="Next goal  •  "..progress(s)
+    end
+    high.Text=s.path==3 and (s.jump>0 and math.ceil(s.jump).." s" or "Up") or (fly and "Up" or "Jump")
     low.Visible=fly
-    magic.Visible=boss
-    magic.Text=s.cooldown>0 and math.ceil(s.cooldown).." s" or "Moć"
+    magic.Visible=s.rank>=3
+    magic.Text=s.cooldown>0 and math.ceil(s.cooldown).." s" or "Skill I"
+    extra.Visible=boss
+    extra.Text=s.other>0 and math.ceil(s.other).." s" or "Skill II"
+    drinkKey.Visible=s.canDrink and s.path~=3
     respawn.Visible=s.respawn>0
     if respawn.Visible then
-        returned.Text="Povratak za "..math.ceil(s.respawn).." s"
-        confirm.Visible=false
+        returned.Text="Respawn in "..math.ceil(s.respawn).." s"
+        cause.Text=(s.cause or "").."   •   Return as "..path.forms[s.rank]
+        dismiss()
     end
+    status(s,yaw)
 end
-
 function UI.frame(t)
     UI.resize()
-    if top.Enabled then
-        for _,turn in portraits do turn(t) end
-    elseif t>=toastEnd then toast.Visible=false end
+    if top.Enabled then for _,turn in portraits do turn(t) end end
 end
 return UI

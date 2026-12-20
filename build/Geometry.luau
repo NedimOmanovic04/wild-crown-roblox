@@ -79,8 +79,9 @@ function G.chamfer(parent,cf,size,color,cut,material)
     local w,h,d=size.X,size.Y,size.Z
     local inset=math.min(w,d)*(cut or 0.20)
     G.part(parent,cf,V.new(w-2*inset,h,d),color,nil,material)
-    G.part(parent,cf,V.new(w,h,d-2*inset),color,nil,material)
     for _,x in {-1,1} do
+        -- Separate the side strips so the top never has overlapping faces.
+        G.part(parent,cf*C.new(x*(w-inset)*.5,0,0),V.new(inset,h,d-2*inset),color,nil,material)
         for _,z in {-1,1} do
             local u,b=V.new(x,0,0),V.new(0,0,-z)
             local p=V.new(x*(w-inset)*0.5,0,z*(d-inset)*0.5)

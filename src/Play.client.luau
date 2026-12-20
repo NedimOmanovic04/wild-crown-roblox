@@ -30,6 +30,7 @@ local function send(kind,arg)
     elseif me then wire:FireServer(kind,arg) end
 end
 UI.send=send
+UI.release=release
 local function key(k,virtual)
     return down[k] or (virtual and UI.keys[virtual])
 end
@@ -37,6 +38,12 @@ Input.InputBegan:Connect(function(i,used)
     if used then return end
     if not me then
         if nums[i.KeyCode] then send("choose",nums[i.KeyCode]) end
+        return
+    end
+    if i.KeyCode==K.M then UI.book() return end
+    if i.KeyCode==K.B then UI.stats() return end
+    if UI.modal() then
+        if nums[i.KeyCode] and me.points>0 then send("up",nums[i.KeyCode]) end
         return
     end
     down[i.KeyCode]=true
@@ -48,7 +55,8 @@ Input.InputBegan:Connect(function(i,used)
         send("attack")
     elseif i.KeyCode==K.Space then send("jump")
     elseif i.KeyCode==K.E then send("skill")
-    elseif nums[i.KeyCode] and me.rank==6 then send("up",nums[i.KeyCode]) end
+    elseif i.KeyCode==K.R then send("second")
+    elseif nums[i.KeyCode] and me.points>0 then send("up",nums[i.KeyCode]) end
 end)
 Input.InputEnded:Connect(function(i)
     down[i.KeyCode]=nil
@@ -59,7 +67,7 @@ Input.InputEnded:Connect(function(i)
 end)
 Input.WindowFocusReleased:Connect(release)
 Input.InputChanged:Connect(function(i)
-    if not me then return end
+    if not me or UI.modal() then return end
     if i.UserInputType==Enum.UserInputType.MouseWheel then
         zoom=math.clamp(zoom-i.Position.Z*2.5,18,52)
     elseif turn and i.UserInputType==Enum.UserInputType.MouseMovement then
@@ -68,7 +76,7 @@ Input.InputChanged:Connect(function(i)
     end
 end)
 Input.TouchMoved:Connect(function(i,used)
-    if used or not me then return end
+    if used or not me or UI.modal() then return end
     yaw-=i.Delta.X*.005
     angle=math.clamp(angle+i.Delta.Y*.004,.39,1.17)
 end)
@@ -80,25 +88,29 @@ local function move()
     local v=vec(x,0,z)
     if v.Magnitude>1 then v=v.Unit end
     v=CFrame.Angles(0,yaw,0):VectorToWorldSpace(v)
-    wire:FireServer("move",v.X,v.Z,lift,key(K.LeftShift,"run")==true,held or UI.keys.attack==true)
+    if UI.modal() then wire:FireServer("move",0,0,0,false,false,false) return end
+    wire:FireServer("move",v.X,v.Z,lift,key(K.LeftShift,"run")==true,held or UI.keys.attack==true,key(K.G,"drink")==true)
 end
 
-wire.OnClientEvent:Connect(function(kind,a,b,c)
+wire.OnClientEvent:Connect(function(kind,a,b,c,d)
     if kind=="state" then
         if not me then
             release()
             yaw,angle,zoom=0,(a.path==3 and .93 or .66),a.path==4 and 34 or 27
             UI.inMenu(false)
-            UI.message("Prati zlatne iskre",a.path==2 and "Svaka iskra ti donosi 7 XP." or "Skupi tri iskre za prvu evoluciju.",3.6)
+            UI.message("Follow the sparks to food",({"Catch green glowbugs or hunt for food.","Look for red berries.","Eat krill. Dive for bonus XP.","Fly low to gather berries and glowbugs."})[a.path],3.6)
         end
         me=a
-        View.sync(a,b,c)
-        UI.update(a)
+        View.sync(a,b,c,d)
+        UI.update(a,c,d,yaw)
     elseif kind=="menu" then
         release()
         me=nil
         UI.inMenu(true)
+        UI.journal(a)
         View.clear()
+    elseif kind=="journal" then
+        UI.journal(a)
     elseif kind=="effect" and me then
         View.effect(me,a,b,c)
         UI.event(me,a,b,c)
@@ -113,7 +125,8 @@ pcall(function()
 end)
 UI.inMenu(true)
 UI.resize()
-Run:BindToRenderStep("DivljaKruna",Enum.RenderPriority.Camera.Value+5,function(dt)
+wire:FireServer("journal")
+Run:BindToRenderStep("WildCrown",Enum.RenderPriority.Camera.Value+5,function(dt)
     clock+=dt
     local t=os.clock()
     UI.frame(t)
@@ -123,12 +136,13 @@ Run:BindToRenderStep("DivljaKruna",Enum.RenderPriority.Camera.Value+5,function(d
             acc%=1/20
             move()
         end
-        local tilt=me.path==3 and math.max(.8,angle) or angle
-        local offset=vec(math.sin(yaw)*math.cos(tilt),math.sin(tilt),math.cos(yaw)*math.cos(tilt))*zoom
+        local tilt=me.path==3 and math.max(.81,angle) or angle
+        local distance=me.boss and math.max(zoom,42) or zoom
+        local offset=vec(math.sin(yaw)*math.cos(tilt),math.sin(tilt),math.cos(yaw)*math.cos(tilt))*distance
         View.frame(me,dt,t,offset)
     else
-        local a=.47+.07*math.sin(clock*.17)
-        View.camera(vec(-14,12,-7),vec(128*math.sin(a),43,128*math.cos(a)))
+        local a=.53+.17*math.sin(clock*.12)
+        View.camera(vec(-108,15,42),vec(163*math.sin(a),63,163*math.cos(a)))
     end
 end)
-print("[DK] Client ready")
+print("[DK2] Client ready")
