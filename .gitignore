@@ -1,0 +1,18 @@
+# Roblox Studio session locks and local recovery files
+*.rbxl.lock
+*.rbxlx.lock
+*.rbxm.lock
+*.rbxmx.lock
+*.rbxl.autosave
+*.rbxlx.autosave
+
+# Blender backups
+*.blend[0-9]*
+
+# Local snapshot of the demo sources
+/Izvor-demo.zip
+
+# Desktop metadata
+.DS_Store
+Thumbs.db
+desktop.ini
