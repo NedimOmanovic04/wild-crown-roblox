@@ -197,6 +197,18 @@ if Input.TouchEnabled then
         if module then require(module):GetControls():Disable() end
     end)
 end
+-- The default chat expands on hover, on top of the inventory and map.
+-- Remember the current chat setting and restore it when the panel closes.
+local modal,restoreChat=false,false
+local function syncChat()
+    local open=UI.modal()
+    if modal==open then return end
+    modal=open
+    pcall(function()
+        if open then restoreChat=Gui:GetCoreGuiEnabled(Enum.CoreGuiType.Chat) end
+        if restoreChat then Gui:SetCoreGuiEnabled(Enum.CoreGuiType.Chat,not open) end
+    end)
+end
 UI.inMenu(true)
 UI.resize()
 wire:FireServer("journal")
@@ -204,6 +216,7 @@ Run:BindToRenderStep("WildCrown",Enum.RenderPriority.Camera.Value+5,function(dt)
     clock+=dt
     local t=os.clock()
     UI.frame(t)
+    syncChat()
     if me then
         updateLook()
         acc+=dt

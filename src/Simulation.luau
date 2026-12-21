@@ -36,6 +36,9 @@ return function(R,V,A,Motion,Combat)
         end
         a.pos=M.birth(a.path,x,z)
         if a.guard then a.pos=a.home end
+        -- Roaming predators ignore a player still choosing their first move.
+        -- This is separate from the timed shield against other players.
+        a.startPos=not a.bot and a.pos or nil
         a.move,a.dir,a.lift=zero,v(0,0,-1),0
         a.hp,a.energy=R.health(a),R.energy(a)
         a.food,a.water=100,100
@@ -135,6 +138,7 @@ return function(R,V,A,Motion,Combat)
     end
     function Sim:action(a,action,value)
         if not a or a.dead then return end
+        if action=="attack" or action=="skill" or action=="second" or action=="jump" then a.startPos=nil end
         if action=="attack" then self:attack(a)
         elseif action=="skill" then self:cast(a,false)
         elseif action=="second" then self:cast(a,true)
@@ -143,6 +147,7 @@ return function(R,V,A,Motion,Combat)
     end
     function Sim:input(a,move,lift,sprint,held,drink,aim)
         if a.dead then return end
+        if held or move.Magnitude>.03 or math.abs(lift)>.03 then a.startPos=nil end
         if aim then a.aim=aim a.dir=aim end
         a.move=move.Magnitude>1 and move.Unit or move
         a.lift=math.clamp(lift,-1,1)
@@ -308,7 +313,7 @@ return function(R,V,A,Motion,Combat)
         a.think=t+.16
         local hostile=R.predator(a.path,a.rank)
         local enemy=a.target
-        if enemy and (enemy.dead or enemy.hidden or self.units[enemy.id]~=enemy or (enemy.pos-a.pos).Magnitude>36 or t-a.lastHit>7) then
+        if enemy and (enemy.dead or enemy.hidden or enemy.startPos or self.units[enemy.id]~=enemy or (enemy.pos-a.pos).Magnitude>36 or t-a.lastHit>7) then
             a.target=nil enemy=nil
         end
         local danger,alarm=nil,20+a.rank*.7
@@ -317,7 +322,7 @@ return function(R,V,A,Motion,Combat)
             if b.dead or b.hidden then continue end
             local d=(b.pos-a.pos).Magnitude
             if d<alarm and threat(a,b) and M.visible(a,b) then danger,alarm=b,d end
-            if d<range and b.safe<=t and b.rank<=a.rank and not a.drinkSite and M.visible(a,b) then
+            if d<range and not b.startPos and b.safe<=t and b.rank<=a.rank and not a.drinkSite and M.visible(a,b) then
                 if a.path==3 and not b.swimming and b.path~=3 then continue end
                 range,enemy=d,b
             end
@@ -383,6 +388,7 @@ return function(R,V,A,Motion,Combat)
             if a.dead<=self.time then spawn(self,a) end
             return
         end
+        if a.startPos and (a.pos-a.startPos).Magnitude>1 then a.startPos=nil end
         if a.bot then brain(self,a)
         elseif self.time-a.lastInput>.65 then self:input(a,zero,0,false,false,false) end
         local speed=R.speed(a)

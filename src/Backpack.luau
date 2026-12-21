@@ -113,19 +113,26 @@ return function(overlay,layer,button,label,scale,outline,UI,View)
     local function timeLeft(k)
         return math.max(0,math.ceil((data.expires[k] or 0)-data.serverTime-(os.clock()-received)))
     end
+    local fetching={}
     local function price(id)
         if prices[id]~=nil then return prices[id] end
-        prices[id]=false
+        if fetching[id] then return nil end
+        fetching[id]=true
         task.defer(function()
             local ok,p=pcall(function() return Market:GetProductInfoAsync(id,Enum.InfoType.Product) end)
-            if ok and p.IsForSale and type(p.PriceInRobux)=="number" and p.PriceInRobux>0 then
+            fetching[id]=nil
+            if ok and p and p.IsForSale and type(p.PriceInRobux)=="number" and p.PriceInRobux>0 then
                 prices[id]=p.PriceInRobux
             else
-                task.delay(30,function() prices[id]=nil end)
+                prices[id]=false
+                task.delay(30,function()
+                    prices[id]=nil
+                    if shade.Visible and data and data.products[key]==id then draw() end
+                end)
             end
-            if shade.Visible and data.products[key]==id then draw() end
+            if shade.Visible and data and data.products[key]==id then draw() end
         end)
-        return false
+        return nil
     end
     local function idleNote()
         if os.clock()<noticeUntil then return end
@@ -186,7 +193,7 @@ return function(overlay,layer,button,label,scale,outline,UI,View)
         paid.Position=pack and off(12,192) or off(186,200)
         paid.Size=pack and off(340,51) or off(166,43)
         local amount=id and price(id)
-        paid.Text=amount and amount.." Robux" or id and "Price unavailable" or
+        paid.Text=amount and amount.." Robux" or id and (fetching[id] and "Loading price…" or "Price unavailable") or
             (pack and (data and data.preview and "Studio preview" or "Unavailable") or "Get tokens")
         paid.BackgroundColor3=rgb((amount or not pack and not id) and "405983" or "284657")
         refresh()
@@ -216,6 +223,7 @@ return function(overlay,layer,button,label,scale,outline,UI,View)
             else selectTab(4) end
             return
         end
+        if fetching[id] then return end
         if not price(id) then tell("Price unavailable. Try again later.") return end
         prompt=id
         local ok=pcall(function() Market:PromptProductPurchase(player,id) end)

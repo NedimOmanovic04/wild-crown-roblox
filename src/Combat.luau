@@ -110,7 +110,7 @@ return function(Sim,R,A,M,V)
     function Sim:botStrike(a,w)
         local b=w.target
         a.swings+=1
-        if not b or self.units[b.id]~=b or not eligible(self,a,b) then return end
+        if not b or b.startPos or self.units[b.id]~=b or not eligible(self,a,b) then return end
         local delta=b.pos-a.pos
         if delta.Magnitude>7 or not M.visible(a,b) then return end
         -- A committed strike can be dodged by moving behind the attacker.

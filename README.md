@@ -89,7 +89,7 @@ Deset jezera povezuje mreža rijeka. Četiri duboke znamenitosti nalaze se izme�
 
 ## Preživljavanje i lov
 
-Kad **Food** ili **Water** padne na nulu, počinješ ponovo od prvog oblika bez XP-a. Poraz u borbi oduzima jedan stadij i trenutni XP. Nadogradnje ostaju tokom partije. Početni štit traje sedam sekundi. Napad na drugog igrača ili upotreba moći prekida zaštitu.
+Kad **Food** ili **Water** padne na nulu, počinješ ponovo od prvog oblika bez XP-a. Poraz u borbi oduzima jedan stadij i trenutni XP. Nadogradnje ostaju tokom partije. Početni štit traje sedam sekundi. Divlje životinje te na početnom mjestu ostavljaju na miru do prvog pokreta, skoka, napada ili upotrebe moći. Protiv drugih igrača vrijedi samo vremenski ograničen štit. Napad na drugog igrača ili upotreba moći prekida zaštitu.
 
 Sprint troši mnogo više energije od hodanja. Ako se umoriš, zastani da se brže oporaviš. Svaki bod uložen u **Stamina** dodaje 22 energije. Do druge obale možeš doplivati ili preći mostom. Ako ne možeš proći između stabala, obiđi ih ili se popni na nižu prepreku.
 

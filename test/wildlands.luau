@@ -47,10 +47,29 @@ local function behavior()
     reset()
     local player=add(1,1,2,-146,155)
     local predator=add(-1,1,3,-146,150)
-    play(player,3)
+    play(player,3,N)
     assert(predator.intent=="Hunt" and predator.windup and player.hp==R.health(player))
     play(player,15)
     assert(player.hp<R.health(player))
+end
+local function safeStart()
+    reset()
+    local bird=world:add(1,4,"Bird",1)
+    local x,z=bird.pos.X,bird.pos.Z
+    local cat=add(-1,1,2,x+2,z)
+    play(bird,465)
+    assert(bird.startPos and bird.safe<world.time and bird.hp==R.health(bird))
+    assert(cat.intent~="Hunt" and not cat.windup)
+    local rival=add(2,4,2,x,z+2)
+    world:action(rival,"attack")
+    assert(bird.hp<R.health(bird),"No extra PvP protection")
+    play(bird,1,N)
+    assert(not bird.startPos)
+    world:fallen(bird,"Cat")
+    play(bird,120)
+    assert(bird.startPos and not bird.dead)
+    world:action(bird,"attack")
+    assert(not bird.startPos,"Attacking must release protection")
 end
 local function hiding()
     reset()
@@ -161,7 +180,7 @@ local function skillGap()
     assert(lost and won,"side-stepping telegraphed attacks should change the outcome")
 end
 local failures=0
-for _,entry in {{"predator recognition",behavior},{"bush stealth",hiding},{"motion damage",dashDamage},
+for _,entry in {{"predator recognition",behavior},{"first move and respawn",safeStart},{"bush stealth",hiding},{"motion damage",dashDamage},
     {"lilies, deep water and shore catch",wetlands},{"rank gap",skillGap}} do
     local ok,err=pcall(entry[2])
     if not ok then failures+=1 end

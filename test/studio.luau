@@ -2,7 +2,7 @@
 local test=game:GetService("StudioTestService")
 -- Wait for the editor to finish loading its built-in playtest controller.
 print("[DK2] Waiting for editor initialization")
-task.wait(6)
+task.wait(15)
 local store=game:GetService("ReplicatedStorage")
 -- Supply window sizes in headless Studio. Only this in-memory copy is instrumented.
 store.Interface.Source=string.gsub(store.Interface.Source,"local size=workspace%.CurrentCamera%.ViewportSize",
