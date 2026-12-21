@@ -15,7 +15,7 @@ for k,t in A.trails do
     for i,p in t.gates do
         local why={}
         for _,o in A.near(p.x,p.z) do
-            if A.inside(o,p.x,p.z,3.6) and o.top>p.y-2.1 and o.low<p.y+2.1 then
+            if A.inside(o,p.x,p.z,3.6) and o.top>p.y-(o.kind=="lily" and 1 or 2.1) and o.low<p.y+2.1 then
                 table.insert(why,o.kind)
             end
         end

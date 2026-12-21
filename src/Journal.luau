@@ -10,7 +10,7 @@ function Journal.merge(a,b)
     local function combine(key,limit)
         return bit32.bor(safeMask(a[key],limit),safeMask(b[key],limit))
     end
-    return {marks=combine("marks",511),medals=combine("medals",7),forms=combine("forms",15),trails=combine("trails",15)}
+    return {marks=combine("marks",65535),medals=combine("medals",7),forms=combine("forms",31),trails=combine("trails",31)}
 end
 function Journal.read(store,id)
     if not store then return Journal.merge() end

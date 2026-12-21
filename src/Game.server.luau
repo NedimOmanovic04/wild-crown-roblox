@@ -57,7 +57,7 @@ end
 local function legal(n)
     return type(n)=="number" and n>=-1.01 and n<=1.01
 end
-wire.OnServerEvent:Connect(function(player,kind,key,x,y,sprint,held,drink)
+wire.OnServerEvent:Connect(function(player,kind,key,x,y,sprint,held,drink,yaw)
     local s=sessions[player]
     if not s or s.tokens<1 then return end
     s.tokens-=1
@@ -65,14 +65,16 @@ wire.OnServerEvent:Connect(function(player,kind,key,x,y,sprint,held,drink)
     if kind=="journal" then
         wire:FireClient(player,"journal",s.book)
     elseif kind=="choose" then
-        if a or not (key==1 or key==2 or key==3 or key==4) or sim.time-s.lastChange<.5 then return end
+        if a or not (key==1 or key==2 or key==3 or key==4 or key==5) or sim.time-s.lastChange<.5 then return end
         local fresh=sim:add(s.id,key,player.DisplayName,1,nil,s.profiles[key],s.book)
         fresh.kills=s.kills or 0
         s.lastChange=sim.time
     elseif a then
         if kind=="move" then
             if legal(key) and legal(x) and legal(y) then
-                sim:input(a,Vector3.new(key,0,x),y,sprint==true,held==true,drink==true)
+                local aim
+                if type(yaw)=="number" and math.abs(yaw)<7 then aim=Vector3.new(-math.sin(yaw),0,-math.cos(yaw)) end
+                sim:input(a,Vector3.new(key,0,x),y,sprint==true,held==true,drink==true,aim)
             end
         elseif kind=="menu" then
             if a.dead or sim.time-a.lastFight<3 then wire:FireClient(player,"effect","wait") return end
@@ -94,6 +96,7 @@ local function packet(b)
         hidden=b.hidden or nil,swim=b.swimming or nil,leap=(b.leap and true) or nil,breach=b.breachCount,
         climb=b.climbing or nil,armor=b.armor>sim.time or nil,rush=b.rush>sim.time or nil,
         phoenix=b.revive>sim.time or nil,medals=b.book.medals>0 and b.book.medals or nil,
+        windup=b.windup~=nil,flight=b.path==4 and b.lift<-.1,lunging=b.dash>sim.time,
         spirit=not b.bot and R.maskHas(b.book.trails or 0,b.path) or nil,
     }
 end
@@ -126,7 +129,8 @@ local function replicate()
                 shield=remaining(a.safe),cooldown=remaining(a.skillAt),other=remaining(a.otherAt),jump=remaining(a.leapAt),
                 health=math.ceil(a.hp),max=R.health(a),food=math.ceil(a.food),water=math.ceil(a.water),tired=a.tired,
                 canDrink=a.canDrink,drink=a.drinkTime,swim=a.swimming,climb=a.climbing,hidden=a.hidden,
-                cover=a.inCover,ambush=remaining(a.ambush),album=s.book,quests=a.missions,seen=a.seen,
+                bush=a.bush,coverType=a.coverType,charge=a.runDist>=8 and a.burstAt<=sim.time,dive=a.drop>=6 and a.burstAt<=sim.time,
+                diving=a.diving,cover=a.inCover,ambush=remaining(a.ambush),album=s.book,quests=a.missions,seen=a.seen,
                 boss=sim:bossInfo(a),gates=cool,truce=remaining(a.truceUntil or 0),trail=a.trail,
             }
             wire:FireClient(p,"state",status,list,empty,fields)

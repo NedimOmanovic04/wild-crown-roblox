@@ -40,11 +40,11 @@ local function gem(m,x,y,z,sz,color)
     part(m,cf(x,y,z)*rot(0,0,pi/4),v(sz,sz,sz*0.54),color,nil,"Neon")
 end
 
-local function land(m,path,n,p)
+local function land(m,path,n,p,title)
     local coat,chest,dark,iris=table.unpack(p)
     local herb=path==2
     local boss=n==6
-    local small=n==1
+    local small=n==1 and title~="Rhino" and title~="Bison"
     local elephant=herb and n>=5
     local deer=herb and n>=2 and n<=4
     local tall=deer and .4 or 0
@@ -247,14 +247,127 @@ local function bird(m,n,p)
     end
 end
 
+-- New forms have their own silhouettes while retaining the animated joints.
+local function additions(m,name)
+    local head=m.Head
+    if name=="Lion" then
+        for j=1,12 do
+            local a=j*pi/6
+            local w=j%2==0 and .81 or .68
+            part(head,cf(math.cos(a)*1.03,2+math.sin(a)*.93,-1.37)*rot(0,0,a),v(.93,w,1),j%2==0 and "963D23" or "B84D23")
+        end
+        part(m.Tail,v(.28,2.9,2.91),v(.63,.71,.63),"963D23")
+    elseif name=="Tiger" then
+        for _,s in {-1,1} do
+            for j=1,3 do
+                part(m,cf(.743*s,1.51,.65*j-1.44)*rot(.28,0,0),v(.09,1,.17),"321F25")
+                part(head,cf(.91*s,2.04,-1.73+j*.29)*rot(.43,0,0),v(.12,1.05,.135),"321F25")
+                part(head,cf(.25*s,2.78,-1.24+j*.16),v(.19,.1,.088),"321F25")
+            end
+            part(head,cf(s*.72,2.83,-1.28),v(.51,.6,.33),"502A28","Ball")
+        end
+    elseif name=="Bison" or name=="Rhino" then
+        local bull=name=="Bison"
+        block(m,cf(0,1.7,-.3),v(2.17,bull and 2.02 or 1.57,2.23),bull and "5B382F" or "738195")
+        for _,s in {-1,1} do
+            if bull then
+                link(head,v(.72*s,2.2,-1.35),v(1.41*s,2.44,-1.41),.29,.34,cream)
+                link(head,v(1.41*s,2.44,-1.41),v(1.53*s,2.98,-1.43),.19,.22,cream)
+            else
+                part(head,cf(s*.76,2.75,-1.24)*rot(0,0,-.32*s),v(.39,.69,.39),"5F697C")
+            end
+        end
+        if not bull then
+            link(head,v(0,1.9,-2.44),v(0,2.89,-2.86),.37,.34,cream)
+            link(head,v(0,2.89,-2.86),v(0,3.22,-2.99),.17,.16,cream)
+        end
+    elseif name=="Hammerhead" then
+        block(head,cf(0,.21,-1.65),v(3.83,.91,1.12),"496F8F")
+        eyes(head,1.57,.32,-2.23,"75FFFF",1.14,false)
+    elseif name=="Barracuda" then
+        block(head,cf(0,-.26,-2.2),v(1.25,.44,1.2),"C0ECDD")
+        for j=-2,2 do part(head,v(j*.225,-.07,-2.78),v(.105,.23,.09),cream) end
+    elseif name=="Raven" or name=="Hawk" then
+        for j=-1,1 do
+            link(head,v(.21*j,.84,-1),v(.38*j,1.48,-.29),.23,.21,name=="Raven" and "554494" or "D6954D")
+        end
+        if name=="Raven" then part(head,v(0,.21,-2.17),v(.48,.27,.72),"372944") end
+    end
+end
+local newTones={
+    Tiger={"ED8425","FFF5D5","352026","A5DD73"},Lion={"D9953C","FFF1BB","B55225","9CEAE9"},
+    Bison={"724635","D6AA75","392832","2C1B1C"},Rhino={"8391A8","BBC1CA","596073","3D3251"},
+    Barracuda={"418384","C0ECDD","2D5C71","FFAB73"},Hammerhead={"496F8F","C6E8F5","2A455C","75FFFF"},
+    Raven={"302C51","635B99","171933","90D5FF"},Hawk={"C16A3B","FFE9B8","653831","FFF3C2"}
+}
+local wetTones={
+    {"7AC943","E3F889","41923E"},{"4A5277","FFB749","E57744"},
+    {"7BC466","E5FFA5","44714A"},{"6A9343","F8D67C","384738"},
+    {"739573","ECCA82","435940"},{"3E7057","F0CE8C","283B36"},
+    {"888444","E6BB6D","50472E"},{"185955","A6F9B1","56FFAC"}
+}
+local function wetland(m,n)
+    local frog,croc,titan=n==1,n>=5,n==8
+    local coat,belly,ridge=table.unpack(wetTones[n])
+    local len=frog and 1.6 or (croc and 3.25 or 2.44)
+    local width=frog and 1.76 or (croc and 1.98 or 1.29)
+    local head=group(m,"Head",v(0,1,-len*.4))
+    local tail=group(m,"Tail",v(0,.79,len*.43))
+    block(m,cf(0,.88,0),v(width,1.23,len),coat)
+    block(m,cf(0,.52,-.1),v(width*.96,.52,len*.89),belly)
+    local muzzle=frog and .76 or (croc and 1.87+(n-5)*.19 or 1.13)
+    local nose=-len*.45-muzzle
+    block(head,cf(0,1.2,-len*.45),v(width+.28,1.04,1.17),coat)
+    block(head,cf(0,.86,nose+muzzle*.5),v(width,.37,muzzle+.16),belly)
+    block(head,cf(0,1.16,nose+muzzle*.5),v(width,.39,muzzle+.2),coat)
+    for _,s in {-1,1} do
+        local x=s*width*.34
+        local h=frog and 1.85 or 1.63
+        part(head,v(x,h,-len*.45-.32),v(.58,.61,.54),coat)
+        part(head,v(x,h,-len*.45-.61),v(.43,.46,.09),titan and "A1FF67" or cream,nil,titan and "Neon" or nil)
+        part(head,v(x,h,-len*.45-.67),v(croc and .145 or .23,.31,.06),black)
+        part(head,v(x-.054,h+.1,-len*.45-.71),v(.088,.083,.031),"FFFFFF")
+        part(head,v(x,1.39,nose+.14),v(.129,.1,.136),black)
+        if croc then
+            for j=1,5 do part(head,cf(s*width*.5,1.05,nose+j*.27)*rot(.71,0,0),v(.13,.23,.16),cream) end
+        end
+        for _,side in {-1,1} do
+            local z=side*len*.28
+            local limb=group(m,(side<0 and "Front" or "Back")..(s<0 and "L" or "R"),v(s*width*.42,.79,z))
+            local knee=v(s*(width*.5+.34),.54,z+.22)
+            local toe=v(s*(width*.5+.38),.17,z-.23)
+            link(limb,v(s*width*.37,.94,z),knee,.44,frog and side>0 and .84 or .46,coat)
+            link(limb,knee,toe,.35,.36,coat)
+            for j=-1,1 do part(limb,cf(toe+v(j*.145,0,-.12))*rot(0,j*.3,0),v(.13,.16,.46),frog and "FFBB5C" or belly) end
+        end
+        if titan then link(head,v(x,1.78,-1.28),v(s*1.28,2.7,-.3),.23,.25,gold) end
+    end
+    if frog then
+        part(head,v(0,.92,nose-.12),v(1.1,.066,.04),"455426")
+        part(tail,v(0,.99,.77),v(.76,.62,.22),coat)
+    else
+        for j=1,5 do
+            local size=(6-j)*.22
+            local z=len*.46+(j-.5)*.55
+            part(tail,cf(.15*math.sin(j),.81,z),v(size,.1+.62*size,.68),coat)
+            part(m,cf(0,1.49,(j-3)*len*.18)*rot(.36,0,0),v(.44,titan and .68 or .31,.4),ridge,nil,titan and "Neon" or nil)
+            if croc then part(tail,v(.15*math.sin(j),.94+size*.35,z),v(.22,.29,.33),ridge) end
+        end
+    end
+end
+local oldShape={{1,2,3,4,5,2,2,6},{1,2,3,4,1,1,5,6},{1,2,3,2,4,4,5,6},{1,2,3,4,4,4,5,6}}
 return function(parent)
     for path,data in R.paths do
         for n,title in data.forms do
             local m=group(parent,"Form"..path.."_"..n)
-            local palette=palettes[path][n]
-            if path<=2 then land(m,path,n,palette)
-            elseif path==3 then fish(m,n,palette)
-            else bird(m,n,palette) end
+            if path==5 then wetland(m,n) else
+                local shape=oldShape[path][n]
+                local palette=newTones[title] or palettes[path][shape]
+                if path<=2 then land(m,path,shape,palette,title)
+                elseif path==3 then fish(m,shape,palette)
+                else bird(m,shape,palette) end
+                additions(m,title)
+            end
             local scale=R.size(n)
             for _,p in m:GetDescendants() do
                 if p:IsA("BasePart") then

@@ -24,7 +24,7 @@ local function go(a,t,dir,lift,sprint,fight,drink)
 end
 local function close(a,b,epsilon) return math.abs(a-b)<(epsilon or .15) end
 local function firstSteps()
-    for path=1,4 do
+    for path=1,5 do
         reset()
         world:populate()
         local a=add(path)
@@ -34,17 +34,17 @@ local function firstSteps()
         assert(a.rank==1 and a.xp>=35,"first trail "..path.." got "..a.xp)
         world:award(a,206)
         assert(a.rank==3,"old curve skipped")
-        world:award(a,2144-225-a.xp)
-        assert(a.rank==5 and a.xp==949)
+        world:award(a,4399-235-a.xp)
+        assert(a.rank==7 and a.xp==1459)
         world:award(a,1)
-        assert(a.rank==6 and a.points>=3 and R.maskHas(a.book.forms,path))
+        assert(a.rank==8 and a.points==4 and R.maskHas(a.book.forms,path))
         world:action(a,"up",4)
         assert(a.mods[4]==1 and a.energy>110)
         local before=R.progress(a)
         world:fallen(a,"test")
         go(a,3.1)
-        world:award(a,R.costs[5])
-        assert(a.rank==6 and R.progress(a)==before)
+        world:award(a,R.costs[7])
+        assert(a.rank==8 and R.progress(a)==before)
         world:award(a,20000)
         for j=1,4 do for _=1,7 do world:action(a,"up",j) end end
         assert(a.points==0 and a.mods[4]==5 and R.energy(a)==210)
@@ -149,21 +149,21 @@ local function ambush()
     assert(fish.hidden and not world:canSee(other,fish))
     go(fish,.22,N)
     assert(not fish.hidden and world:canSee(other,fish))
-    local bush
-    for _,o in A.objects do if o.kind=="bush" then bush=o break end end
+    local bush=A.shrubs[1]
     reset()
-    local sneaky=add(2,1,1,bush.x+5.4,bush.z)
+    local sneaky=add(2,1,1,bush.x,bush.z)
     go(sneaky,1)
     assert(sneaky.hidden)
 end
 local function powers()
-    for k=1,4 do
+    for k=1,5 do
         reset()
         local x,z=k==3 and -24 or -141,k==3 and 142 or 150
-        local a=add(k,1,6,x,z)
-        local b=add(k,2,6,x+6,z)
+        local a=add(k,1,8,x,z)
+        local b=add(k,2,8,x+6,z)
         b.safe=0
         local hp=b.hp
+        a.dir=E
         world:action(a,"skill")
         world:action(a,"skill")
         assert(a.casts==1,"power "..k)
@@ -175,6 +175,7 @@ local function powers()
         if k==1 then assert(a.rush>world.time) go(a,.28,E) assert(b.dead or b.hp<hp-130)
         elseif k==2 then assert(a.armor>world.time)
         elseif k==3 then go(a,.5) assert((a.pos-b.pos).Magnitude>5)
+        elseif k==5 then go(a,.84) assert(b.dead or b.hp<hp-70)
         else
             a.hp=3
             world:action(b,"attack")

@@ -1,6 +1,6 @@
 -- Shared geometry for the build, simulation, camera and world map.
 -- Waterlines intersect the terrain triangles at y = 0.
-local A={X=384,Z=320,step=16,objects={},cells={},cover={},items={},beasts={},lookouts={}}
+local A={X=960,Z=800,step=16,outer=48,shrubs={},pads={},objects={},cells={},cover={},items={},beasts={},lookouts={}}
 local min,max,abs,sqrt,cos,sin,floor=math.min,math.max,math.abs,math.sqrt,math.cos,math.sin,math.floor
 local function clamp(x,a,b) return math.clamp(x,a,b) end
 local function distance(x,z,u,w) return sqrt((x-u)^2+(z-w)^2) end
@@ -12,13 +12,35 @@ function A.rng()
 end
 local function random(a,b) return a+(b-a)*A.rng() end
 A.starts={{-146,155},{125,73},{-24,145},{53,220}}
-A.lakes={{-24,94,86},{216,-86,78},{-234,-162,60}}
+A.regions={
+    {name="Easy",min=1,max=2,x=0,z=113,w=480,h=336,color="9BE28B"},
+    {name="Hard",min=3,max=5,x=0,z=0,w=1248,h=1056,color="FFBF66"},
+    {name="Extreme",min=6,max=8,x=0,z=0,w=1920,h=1600,color="FF806B"},
+}
+function A.difficulty(x,z)
+    for i,g in A.regions do
+        if abs(x-g.x)<=g.w*.5 and abs(z-g.z)<=g.h*.5 then return i end
+    end
+    return 3
+end
+A.lakes={{-24,94,86},{216,-86,78},{-234,-162,60},
+    {-570,443,135},{640,386,145},{-664,-341,156},{571,-452,158},
+    {21,596,118},{-127,-577,102},{794,-36,97}}
 A.rivers={
     {{190,-302},{190,-217},{220,-132},{216,-86},{155,-15},{78,-15},{10,64},{-24,94}},
     {{-254,-282},{-234,-162},{-138,-92},{-138,-19},{-43,54},{-24,94}},
     {{-24,94},{-46,195},{-154,238},{-257,238},{-345,281}},
     {{216,-86},{270,1},{272,114},{237,224},{250,305}},
 }
+-- Wider outer riverbeds keep the major lakes connected through the highlands.
+table.insert(A.rivers,{{-345,281},{-449,362},{-570,443},{-716,453},{-829,570},{-896,715}})
+table.insert(A.rivers,{{-570,443},{-359,573},{21,596},{256,466},{250,305}})
+table.insert(A.rivers,{{256,466},{494,465},{640,386},{782,265},{794,-36},{664,-229},{571,-452}})
+table.insert(A.rivers,{{190,-302},{183,-474},{395,-474},{571,-452},{721,-574},{854,-660}})
+table.insert(A.rivers,{{183,-474},{-127,-577},{-312,-498},{-424,-344},{-664,-341},{-851,-216}})
+table.insert(A.rivers,{{-254,-282},{-271,-400},{-312,-498}})
+table.insert(A.rivers,{{-570,443},{-541,194},{-541,-105},{-664,-341}})
+function A.width(i) return i==3 and 20 or (i<=4 and 23 or 48) end
 local function lineDistance(x,z,p,q)
     local a,b=q[1]-p[1],q[2]-p[2]
     local s=clamp(((x-p[1])*a+(z-p[2])*b)/(a*a+b*b),0,1)
@@ -28,31 +50,56 @@ local function shape(x,z)
     local shore=1000
     for _,circle in A.lakes do shore=min(shore,distance(x,z,circle[1],circle[2])-circle[3]) end
     for i,r in A.rivers do
-        for j=2,#r do shore=min(shore,lineDistance(x,z,r[j-1],r[j])-(i==3 and 20 or 23)) end
+        for j=2,#r do shore=min(shore,lineDistance(x,z,r[j-1],r[j])-A.width(i)) end
     end
     local noise=1.5*sin(x*.034+sin(z*.027))+1.27*cos(z*.033)+.73*sin(x*.053+z*.042)
-    local y=clamp(shore*.48,-13,5.8)+noise*clamp((shore-10)/24,0,1)
+    local outer=clamp(max(abs(x)-340,abs(z)-300)/136,0,1)
+    local y=clamp(shore*.48,-13-outer*43,5.8)+noise*clamp((shore-10)/24,0,1)
+    if outer>0 and shore>20 then
+        y+=outer*clamp((shore-20)/85,0,1)*(10+8*cos(x*.021)+6*sin(z*.024)+4*sin(x*.044-z*.025))
+    end
     if distance(x,z,-276,61)<82 or distance(x,z,33,-207)<85 then y=6 end
-    local ridge=math.max(0,max(abs(x)-346,abs(z)-284))
+    local ridge=math.max(0,max(abs(x)-A.X+58,abs(z)-A.Z+58))
     if shore>14 then y+=ridge*.87*clamp((shore-14)/28,0,1) end
     return y
 end
+-- Keep the 16-stud grid for the original valley. Beyond it use 48-stud
+-- spacing on each extended axis. The renderer shares these exact triangles.
+local function axis(inner,outer)
+    local points={}
+    for n=-outer,-inner-1,A.outer do table.insert(points,n) end
+    for n=-inner,inner,A.step do table.insert(points,n) end
+    for n=inner+A.outer,outer,A.outer do table.insert(points,n) end
+    return points
+end
+A.xs,A.zs=axis(384,A.X),axis(320,A.Z)
 local grid={}
-for x=-A.X,A.X,A.step do
+for _,x in A.xs do
     grid[x]={}
-    for z=-A.Z,A.Z,A.step do grid[x][z]=shape(x,z) end
+    for _,z in A.zs do grid[x][z]=shape(x,z) end
 end
 A.grid=grid
+local function segment(n,inner)
+    local s=abs(n)<inner and A.step or A.outer
+    if n>=inner then return inner+floor((n-inner)/s)*s,s end
+    if n< -inner then return -inner+floor((n+inner)/s)*s,s end
+    return floor(n/A.step)*A.step,A.step
+end
 function A.ground(x,z)
     x,z=clamp(x,-A.X,A.X-.001),clamp(z,-A.Z,A.Z-.001)
-    local s=A.step
-    local i,j=floor(x/s)*s,floor(z/s)*s
-    local dx,dz=(x-i)/s,(z-j)/s
-    local a,b,c,d=grid[i][j],grid[i+s][j],grid[i][j+s],grid[i+s][j+s]
+    local i,w=segment(x,384)
+    local j,h=segment(z,320)
+    local dx,dz=(x-i)/w,(z-j)/h
+    local a,b,c,d=grid[i][j],grid[i+w][j],grid[i][j+h],grid[i+w][j+h]
     if dx+dz<=1 then return a+(b-a)*dx+(c-a)*dz end
     return d+(c-d)*(1-dx)+(b-d)*(1-dz)
 end
 function A.zone(x,z)
+    if A.ground(x,z)< -25 then return "Midnight Trench" end
+    if x< -380 then return z< -130 and "Glacier Basin" or (z<300 and "Thornwood" or "Lotus Marsh") end
+    if x>380 then return z< -220 and "Obsidian Lake" or (z<210 and "Lion's Reach" or "Sunstone Basin") end
+    if z< -326 then return "Northern Wilds" end
+    if z>316 then return "Whispering Delta" end
     if distance(x,z,-276,62)<65 then return "Ember Cave" end
     if distance(x,z,33,-207)<105 then return "Frost Peak" end
     if distance(x,z,216,-86)<85 then return "Sunken Temple" end
@@ -116,6 +163,7 @@ function A.localPoint(o,x,z)
     return o.c*u-o.s*v,o.s*u+o.c*v
 end
 function A.inside(o,x,z,pad)
+    if o.radius then return (x-o.x)^2+(z-o.z)^2<(o.radius+pad)^2 end
     local u,v=A.localPoint(o,x,z)
     return abs(u)<o.w*.5+pad and abs(v)<o.d*.5+pad
 end
@@ -230,7 +278,8 @@ for i=1,44 do
     local y=A.ground(x,z)
     if free(x,z,10) and (y>4.5 or y< -7.4) then log(x,z,y+(y<0 and 3.5 or 1.3),random(0,3),y<0,random(12,20)) end
 end
-for _,l in A.lakes do
+for index,l in A.lakes do
+    if index>3 then break end
     for j=1,14 do
         local a=j*.449+random(-.09,.09)
         local x,z=l[1]+cos(a)*(l[3]-20),l[2]+sin(a)*(l[3]-20)
@@ -249,7 +298,7 @@ for i=1,475 do
         box("rock",x,y+size*.21-1,z,size,size*.83+2,size*.86,angle,"687883","Rocks")
     elseif k<.43 then
         box("bush",x,y+1.18,z,5.8,3.7,5.6,angle,"37765B","Grove")
-        table.insert(A.cover,{x=x,z=z,y=y,wet=false,r=9})
+        -- Solid ornamental shrubs are scenery. Marked thickets below are enterable.
     else
         local h=random(12,25)
         if x<-150 then h*=1.17 end
@@ -287,7 +336,8 @@ for j=-10,10 do
         end
     end
 end
-for _,r in A.rivers do
+for index,r in A.rivers do
+    if index>4 then break end
     for j=2,#r do
         local a,b=r[j-1],r[j]
         for k=1,4 do
@@ -311,6 +361,8 @@ for i=1,2 do
 end
 
 local function beast(path,rank,x,z,drink)
+    local region=A.regions[A.difficulty(x,z)]
+    rank=clamp(rank,region.min,region.max)
     table.insert(A.beasts,{path=path,rank=rank,x=x,z=z,drink=drink})
 end
 beast(2,1,-144,109)
@@ -334,6 +386,21 @@ for _,l in A.lakes do
         if A.ground(x,z)< -4 and free(x,z,2) then beast(3,j%4+1,x,z) end
     end
 end
+-- Wetlands spawn is added after the original seeded routes so old paths
+-- stay reproducible. The first pond has real landing pads.
+A.starts[5]={6,209}
+for j=1,4 do pickup(6,209-10*j,j==2 and "insect" or "spark",max(.65,A.ground(6,209-10*j)+1.2)) end
+table.insert(A.trails,{name="Lotus Trail",spirit="Moss",color="85F7BA",gates={
+    {6,160,1.65},{23,141,1.65},{44,119,1.65},{61,91,2},{86,77},{106,53}}})
+for _,m in {
+    {name="Lotus Marsh",x=-570,z=443,wet=true,hue="90FFC7",depth=-28},
+    {name="Sunstone",x=640,z=386,wet=true,hue="FFD367",depth=-33},
+    {name="Glacier Eye",x=-664,z=-341,wet=true,hue="8AF0FF",depth=-32},
+    {name="Obsidian Heart",x=571,z=-452,wet=true,hue="EC83F7",depth=-35},
+    {name="Lion's Gate",x=720,z=42,hue="FFBE54"},
+    {name="Moon Shrine",x=-707,z=245,hue="C1ABFF"},
+    {name="North Spire",x=18,z=-693,hue="88F5F9"},
+} do table.insert(A.marks,m) end
 for _,t in A.trails do
     for j,p in t.gates do
         p.x,p.z,p.y=p[1],p[2],p[3] or math.max(A.ground(p[1],p[2]),0)+2.5
@@ -362,6 +429,123 @@ for s=-1,1,2 do
         local h=6+(j*7)%6
         box("spire",-276+s*37.8,6+h*.5,14+j*16,h*.27,h,h*.27,.31*j,
             j%2==0 and "FE7747" or "FFBB5C","Cavern")
+    end
+end
+-- Marsh lilies are broad, walkable platforms. Frogs can leap through
+-- them from below and land on top. Fish can swim underneath.
+local function lily(x,z,r)
+    if A.ground(x,z)>-1.1 then return end
+    local o=box("lily",x,.085,z,r*2,.31,r*2,0,"529F55","Lilies")
+    o.radius=r
+    table.insert(A.pads,o)
+end
+for _,p in {{6,160},{23,141},{44,119},{-46,117},{-58,125}} do lily(p[1],p[2],4.6) end
+for i=4,#A.lakes do
+    local l=A.lakes[i]
+    for j=1,14 do
+        local a=j*.45
+        local x,z=l[1]+cos(a)*l[3]*.72,l[2]+sin(a)*l[3]*.72
+        if free(x,z,7) then
+            if j%3==0 then
+                log(x,z,-6,a,true,25)
+            elseif i==4 or i==5 or i==8 then lily(x,z,random(3.7,7.8)) end
+        end
+    end
+end
+local function thicket(x,z,rad)
+    local y=A.ground(x,z)
+    if y<2 then return end
+    table.insert(A.shrubs,{x=x,z=z,y=y,r=rad,style=1+#A.shrubs%3})
+end
+for _,p in {{-137,122},{-156,147},{132,57},{43,192},{-7,193},{17,188},{-274,142}} do
+    thicket(p[1],p[2],6.5)
+end
+-- Paired monoliths form entrances to each new land landmark.
+for i=14,16 do
+    local m=A.marks[i]
+    for _,s in {-1,1} do
+        local x=m.x+s*12
+        local y=A.ground(x,m.z)
+        box("pillar",x,y+9,m.z,6,20,6,.16*s,"4A435D","Temple")
+        box("spire",x,y+23,m.z,3,8,3,.57,m.hue,"Temple")
+    end
+end
+for i=1,1900 do
+    local x,z=random(-922,922),random(-763,763)
+    local inner=abs(x)<355 and abs(z)<293
+    local y=A.ground(x,z)
+    if y<2 or (inner and i%6~=1) or not free(x,z,9) then continue end
+    if i%6==1 or i%6==4 then
+        thicket(x,z,random(5.6,8.9))
+    elseif not inner then
+        local frost=z< -320
+        local dry=x>370
+        local h=random(10,30)
+        local a=random(0,3.14)
+        if i%5==2 then
+            box("rock",x,y+h*.1-2,z,h*.61,h*.6,h*.69,a,dry and "B26145" or "63708C","Rocks")
+        elseif i%8==7 then
+            box("spire",x,y+h*.26-1,z,3,h*.59,3,a,frost and "76DDEE" or "E990FF","Rocks")
+        else
+            box("trunk",x,y+h*.4-2,z,3.6,h*.8+6,3.6,a,dry and "724030" or "624451","Grove")
+            local hue=frost and "467886" or (dry and (i%2==1 and "B24C41" or "FFA444") or (i%2==1 and "37795D" or "60933F"))
+            box(frost and "pine" or "crown",x,y+h*.88,z,h*.77,h*.42,h*.77,a,hue,"Grove")
+        end
+    end
+end
+for i=-22,22 do
+    for j=-18,18 do
+        local x,z=i*41+random(-12,12),j*41+random(-12,12)
+        if abs(x)<350 and abs(z)<292 then continue end
+        if not free(x,z,3) then continue end
+        local floorY=A.ground(x,z)
+        local wet=floorY< -2
+        if not wet and floorY<1 then continue end
+        local band=A.regions[A.difficulty(x,z)]
+        if (i+2*j)%4==0 then
+            local path=wet and (j%4==1 and 5 or 3) or ({1,2,1,4,5})[math.floor(random(1,6))]
+            beast(path,math.floor(random(band.min,band.max+1)),x,z)
+        end
+        local kind=wet and "krill" or ({"insect","spark","fruit","insect"})[(i+j)%4+1]
+        if (2*i+j)%6==0 then kind="rune" end
+        pickup(x,z,kind,wet and (kind=="rune" and floorY*.67 or -2.5) or floorY+1.66)
+    end
+end
+for i=4,#A.lakes do
+    local l=A.lakes[i]
+    for j=1,14 do
+        local t=j*.449
+        local x,z=l[1]+cos(t)*l[3]*.44,l[2]+sin(t)*l[3]*.44
+        local y=A.ground(x,z)
+        if y< -10 then
+            if j%2==0 then beast(3,math.floor(random(4,9)),x,z) end
+            pickup(x,z,j%2==1 and "krill" or "rune",y*.7)
+        end
+    end
+end
+-- Guarantee a resident of every species in appropriate terrain.
+for k=1,5 do
+    for n=1,8 do
+        local r=n<=2 and 1 or (n<=5 and 2 or 3)
+        for _=1,500 do
+            local x,z=random(-923,923),random(-766,766)
+            if A.difficulty(x,z)~=r or not free(x,z,4) then continue end
+            local y=A.ground(x,z)
+            if (k==3 and y< -5) or (k~=3 and y>3) then
+                beast(k,n,x,z)
+                break
+            end
+        end
+    end
+end
+-- Reserve a walkable center even when a later seeded tree grew on the site.
+for i=#A.shrubs,1,-1 do
+    local c=A.shrubs[i]
+    for _,o in A.near(c.x,c.z) do
+        if o.low<c.y+4 and o.top>c.y and A.inside(o,c.x,c.z,3) then
+            table.remove(A.shrubs,i)
+            break
+        end
     end
 end
 return A

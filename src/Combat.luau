@@ -48,6 +48,7 @@ return function(Sim,R,A,M,V)
     end
     local function harm(self,a,b,n)
         if not eligible(self,a,b) then return false end
+        n*=R.matchup(a,b)
         if b.armor>self.time then n*=.34 end
         if b.guard then
             b.contributors[a.id]=(b.contributors[a.id] or 0)+n
@@ -60,7 +61,8 @@ return function(Sim,R,A,M,V)
         b.lastHit,b.lastFight=self.time,self.time
         b.hits+=1
         a.lastFight=self.time
-        a.hidden=false
+        a.hidden,b.hidden=false,false
+        a.reveal,b.reveal=self.time+1.2,self.time+1.2
         if not b.bot then a.safe=0 end
         if b.bot and not b.guard then b.target=a b.think=0 end
         if not a.bot then self.events(a,"hit",b.id,n) end
@@ -80,7 +82,7 @@ return function(Sim,R,A,M,V)
             self:fallen(b,a.guard and A.guardians[a.guard].name or (a.bot and R.paths[a.path].forms[a.rank] or a.name))
             if not a.bot then
                 a.kills+=1
-                local xp=b.bot and (8+7*b.rank) or 36
+                local xp=b.bot and (8+8*b.rank+math.max(0,b.rank-2)^2*2) or 48
                 a.hp=min(R.health(a),a.hp+13)
                 if a.path~=2 then a.food=min(100,a.food+39) end
                 self:lesson(a,3)
@@ -93,29 +95,72 @@ return function(Sim,R,A,M,V)
     local function nearest(self,a,r)
         local best,score=nil,math.huge
         for _,b in self.units do
-            if not eligible(self,a,b) then continue end
             local delta=b.pos-a.pos
             local d=delta.Magnitude
             if d>r+(b.guard and 3 or R.size(b.rank)*.67) then continue end
-            local priority=d-2*M.unit(M.flat(delta)):Dot(a.dir)-(b.drinking and 3 or 0)
+            if not eligible(self,a,b) then continue end
+            local dot=M.unit(M.flat(delta)):Dot(a.dir)
+            if a.aim and dot<-.18 and M.flat(delta).Magnitude>2.1 then continue end
+            local priority=d-3*dot-(b.drinking and 3 or 0)
             if priority<score and M.visible(a,b) then best,score=b,priority end
         end
         return best
     end
+    function Sim:botStrike(a,w)
+        local b=w.target
+        a.swings+=1
+        if not b or self.units[b.id]~=b or not eligible(self,a,b) then return end
+        local delta=b.pos-a.pos
+        if delta.Magnitude>7 or not M.visible(a,b) then return end
+        -- A committed strike can be dodged by moving behind the attacker.
+        if M.flat(delta).Magnitude>1.2 and M.unit(M.flat(delta)):Dot(w.dir)<.46 then return end
+        local heavy=a.rank>=4 and a.swings%3==0
+        harm(self,a,b,R.power(a)*(heavy and 1.46 or .99))
+    end
+    function Sim:snap(a)
+        local b=nearest(self,a,3.55)
+        if not b then return end
+        a.dash=0
+        a.swings+=1
+        local wet=a.chargingFromWater
+        local multiplier=wet and (b.drinking and 3.2 or 2.55) or 1.48
+        if harm(self,a,b,R.power(a)*multiplier) then
+            if wet then
+                self:lesson(a,5)
+                self.events(a,"catch",b.id)
+                a.ambush=0
+            end
+            if not b.guard and not b.dead then
+                b.stun=self.time+(wet and 1.26 or .45)
+                M.push(b,M.flat(a.pos-b.pos)*.48)
+            end
+        end
+    end
     function Sim:attack(a)
         local now=self.time
-        if a.dead or a.stun>now or a.attackAt>now or a.drinking then return end
-        a.attackAt=now+(a.bot and 1.64 or .53)
+        if a.bot or a.dead or a.stun>now or a.attackAt>now or a.drinking or a.dash>now then return end
+        a.attackAt=now+.53
+        a.hidden=false a.reveal=now+1
         a.swings+=1
         local b=nearest(self,a,4.2+R.size(a.rank)*1.95)
         if not b then return end
         local ambush=a.ambush>now
-        local n=a.bot and (3+a.rank*2) or R.power(a)
+        local n=R.power(a)
+        local delta=M.flat(b.pos-a.pos)
+        local charge=a.runDist>=8 and now<=a.runUntil and a.runDir:Dot(a.dir)>.8 and
+            (delta.Magnitude<1 or M.unit(delta):Dot(a.dir)>.46)
+        local dive=a.path==4 and a.drop>=6 and now<=a.diveUntil and a.pos.Y>=b.pos.Y-3.1
+        if (charge or dive) and now>=a.burstAt then
+            local boost=(charge and min(.76,.26+a.runDist*.022) or 0)+(dive and min(1.48,.43+a.drop*.039) or 0)
+            n*=1+min(1.85,boost)
+            a.drop,a.runDist,a.burstAt=0,0,now+1.9
+            self.events(a,dive and "dive" or "charge",b.id)
+        end
         if ambush then
             n*=b.drinking and 2.65 or 1.85
             a.ambush=0
         end
-        a.dir=M.unit(M.flat(b.pos-a.pos))
+        if not a.aim then a.dir=M.unit(M.flat(b.pos-a.pos)) end
         if harm(self,a,b,n) and ambush and not a.bot then
             self:lesson(a,5)
             self.events(a,"ambush")
@@ -139,14 +184,19 @@ return function(Sim,R,A,M,V)
     function Sim:cast(a,secondary)
         local t=self.time
         if a.bot or a.dead or a.drinking or a.stun>t or a.rank<3 then return end
-        if secondary and (a.rank<6 or t<a.otherAt) or not secondary and t<a.skillAt then return end
-        local full=a.rank==6
+        if secondary and (a.rank<R.maxRank or t<a.otherAt) or not secondary and t<a.skillAt then return end
+        local full=a.rank==R.maxRank
         local target=nearest(self,a,27)
         local p=a.path
         if not secondary and p==1 and not target then self.events(a,"closer") return end
+        if p==5 and not secondary and (a.swimming or a.diving) and not M.canSurface(a) then
+            self.events(a,"surface")
+            return
+        end
         a.casts+=1
         a.safe=0
         a.lastFight=t
+        a.hidden=false a.reveal=t+1
         if secondary then
             a.otherAt=t+(p==4 and 30 or 15)
             if p==1 then
@@ -163,6 +213,7 @@ return function(Sim,R,A,M,V)
             elseif p==3 then
                 field(self,a,"tide",a.pos,22,1,0,.23)
                 a.hp=min(R.health(a),a.hp+55)
+            elseif p==5 then field(self,a,"roll",a.pos,15,3,.27,.2)
             else a.revive=t+8 end
         else
             a.skillAt=t+(full and 8 or 11)
@@ -174,6 +225,13 @@ return function(Sim,R,A,M,V)
                 field(self,a,"quake",a.pos,full and 19 or 12,1,0,.34)
             elseif p==3 then
                 field(self,a,"vortex",a.pos,full and 19 or 13,full and 6 or 3,.32,.21)
+            elseif p==5 then
+                a.dashDir=a.aim or a.dir
+                a.chargingFromWater=a.swimming or a.diving
+                a.dash=t+(a.chargingFromWater and .53 or .32)
+                a.diving=false
+                a.vertical=0
+                if a.chargingFromWater then a.pos=v(a.pos.X,-.78,a.pos.Z) end
             else
                 field(self,a,"flame",focus,full and 15 or 10,full and 3 or 1,.68,.41)
             end
@@ -207,7 +265,7 @@ return function(Sim,R,A,M,V)
             if abs(delta.Y)>(enemy and 18 or 10) then continue end
             if not enemy and not M.visible(a,b) then continue end
             if enemy then
-                local n=(a.enraged and 42 or 28)
+                local n=(a.enraged and 55 or 37)
                 if kind=="surge" then
                     M.push(b,-horizontal*.28)
                     n*=.42
@@ -222,7 +280,7 @@ return function(Sim,R,A,M,V)
                 harm(self,a,b,n)
             elseif kind=="quake" then
                 b.stun=self.time+(b.guard and .72 or 2.2)
-                harm(self,a,b,power*(a.rank==6 and 2.32 or 1.32))
+                harm(self,a,b,power*(a.rank==R.maxRank and 2.32 or 1.32))
             elseif kind=="tide" then
                 if not b.guard then M.push(b,M.unit(horizontal)*10) end
                 harm(self,a,b,power*1.65)
@@ -230,6 +288,12 @@ return function(Sim,R,A,M,V)
                 if not b.guard then M.push(b,-horizontal*.35) end
                 b.slow=self.time+1.2
                 harm(self,a,b,power*.53)
+            elseif kind=="roll" then
+                if not b.guard then
+                    M.push(b,-horizontal*.44)
+                    b.stun=self.time+.63
+                end
+                harm(self,a,b,power*1.12)
             elseif kind=="flame" then
                 harm(self,a,b,power*1.11)
             end
@@ -250,7 +314,7 @@ return function(Sim,R,A,M,V)
     local function awaken(self,k,num)
         local g=A.guardians[k]
         local pos=v(g.x,g.y,g.z)
-        local boss=self:add(-1000-k,({2,4,3})[k],g.name,6,pos)
+        local boss=self:add(-1000-k,({2,4,3})[k],g.name,R.maxRank,pos)
         boss.guard=k
         boss.pos=pos
         boss.life=floor(g.life*(1+.5*math.min(4,num-1)))

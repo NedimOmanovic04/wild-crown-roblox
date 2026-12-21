@@ -97,6 +97,9 @@ function E.spirit(path)
             piece("Ear",cf(s*.35,.42+h*.32,0)*rot(.17,0,-.37*s),v(.27,h,.32),route.color)
         elseif path==3 then
             piece("Fin",cf(.18*s,.14,.8)*rot(0,s*.34,s*.42),v(.28,.59,.27),"FFAB79")
+        elseif path==5 then
+            piece("Leaf",cf(s*.27,.52,.05)*rot(.35,0,-.72*s),v(.36,.63,.18),"49E598")
+            piece("Bud",cf(s*.42,.73,.05),v(.17,.21,.15),"FFD06B")
         else
             piece("Feather",cf(s*.23,.55,.15)*rot(.65,0,-.28*s),v(.21,.59,.22),"FF913F")
         end
@@ -125,7 +128,7 @@ function E.route(s,t)
         local start=A.starts[s.path]
         local from=prev and v(prev.x,site.y,prev.z) or v(start[1],site.y,start[2])
         local frame=CFrame.lookAt(pos,from)*rot(.44,0,0)
-        local radius=s.path<=2 and 3.06 or (s.path==3 and 3.45 or 4.6)
+        local radius=R.feet(s.path) and 3.06 or (s.path==3 and 3.45 or 4.6)
         for j=1,24 do
             local angle=j*pi/12
             local bit=E.part("Arc",v(.21,.238*radius,.25),j%6==0 and "FFFAE6" or route.color,nil,model)
@@ -168,7 +171,7 @@ local function field(f)
     folder.Name=f.kind
     folder.Parent=root
     local p=centre(f)
-    local hue=f.enemy and "FF5743" or ({quake="CDFA66",flame="FF922F",vortex="66F4FF",tide="35FAFC",wolves="FFAD45"})[f.kind]
+    local hue=f.enemy and "FF5743" or ({roll="64FFA4",quake="CDFA66",flame="FF922F",vortex="66F4FF",tide="35FAFC",wolves="FFAD45"})[f.kind]
     local obj={m=folder,kind=f.kind,f=f,p=p,c=hue,at=os.clock(),bits={},deadline=os.clock()+f.delay}
     if f.kind=="wolves" then
         local wolf=Store.Fauna.Form1_5:Clone()
@@ -275,7 +278,7 @@ function E.frame(t)
         else
             if o.fill then o.fill.Transparency=.87-.17*approach-.06*math.sin(t*13) end
             for i,b in o.bits do
-                local spin=f.kind=="vortex" or f.kind=="surge"
+                local spin=f.kind=="vortex" or f.kind=="roll" or f.kind=="surge"
                 local theta=2*pi*i/14+age*(spin and 4.5 or .74)
                 local d=f.r*(spin and (1-((t*.94+i*.17)%.9)) or 1)
                 local h=.3+approach^2*2.65

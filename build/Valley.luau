@@ -17,7 +17,7 @@ end
 return function(ws,light)
     math.randomseed(13745)
     local folders={}
-    for _,key in {"ValleyFloor","Grove","Horizon","Meadows","Lagoon","Rocks","Cavern","Mountain","Bridges","Temple","Steps","SunkenLogs","Lights","Islands"} do
+    for _,key in {"ValleyFloor","Grove","Horizon","Meadows","Lagoon","Rocks","Cavern","Mountain","Bridges","Temple","Steps","SunkenLogs","Lights","Islands","Thickets","Lilies"} do
         folders[key]=make("Folder",ws,key)
     end
     local ground,details,reef,sky,fx=folders.ValleyFloor,folders.Meadows,folders.Lagoon,folders.Horizon,folders.Lights
@@ -81,9 +81,13 @@ return function(ws,light)
         return g
     end
     local function biome(x,z,y)
+        if y< -29 then return pick({"162A51","1D375E","272F67"}) end
         if y< -7 then return pick({"235D80","286586","296686","2C7390"}) end
         if y< -2.7 then return pick({"3F9DA6","439A9C","459EA0"}) end
         if y<2.6 then return pick({"E9CD87","F8DBA1","F1D792"}) end
+        if z< -335 then return pick({"BCDAE2","D3E5EC","BFD2E7"}) end
+        if x>364 then return pick({"BF8056","D4935D","C97350","B97C53"}) end
+        if z>321 or x< -400 then return pick({"508E68","458969","628E55","549867"}) end
         if y>13 then return pick({"6C8095","798691","657F94"}) end
         if z< -160 or (z< -90 and abs(x-33)<108) then return pick({"99B2B5","B9D1CE","AEC7C8"}) end
         if x< -188 then return pick({"BAA65B","BCAD65","B7A35F","AD9E59"}) end
@@ -106,9 +110,10 @@ return function(ws,light)
             foam.Transparency=.17
         end
     end
-    for x=-A.X,A.X-A.step,A.step do
-        for z=-A.Z,A.Z-A.step,A.step do
-            local i,j=x+A.step,z+A.step
+    for u=1,#A.xs-1 do
+        for w=1,#A.zs-1 do
+            local x,z=A.xs[u],A.zs[w]
+            local i,j=A.xs[u+1],A.zs[w+1]
             local a,b,c,d=v(x,A.grid[x][z],z),v(i,A.grid[i][z],z),v(x,A.grid[x][j],j),v(i,A.grid[i][j],j)
             surface(a,b,c)
             surface(c,b,d)
@@ -125,7 +130,7 @@ return function(ws,light)
         return false
     end
     for i=1,1000 do
-        local x,z=rand(-359,359),rand(-295,295)
+        local x,z=rand(-A.X+24,A.X-24),rand(-A.Z+24,A.Z-24)
         local y=A.ground(x,z)
         if y< -2 then
             if i%2==1 then
@@ -167,6 +172,19 @@ return function(ws,light)
     for i,o in A.objects do
         local t=cf(o.x,o.y,o.z)*rot(0,o.angle,0)
         local f=folders[o.group]
+        if o.kind=="lily" then
+            local pad=disc(f,v(o.x,o.y,o.z),o.radius,o.h,o.color,nil,o.kind)
+            pad.CanCollide=true
+            for k=1,5 do
+                local a=k*1.257
+                local stem=v(o.x,.27,o.z)+polar(a,o.radius*.46)
+                part(f,cf(stem)*rot(0,-a,0),v(o.radius*.83,.06,.095),"91CC68")
+                local petal=v(o.x+o.radius*.58,.49,o.z)+polar(a,.5)
+                part(f,cf(petal)*rot(0,-a,.44),v(1.04,.43,.69),k%2==1 and "FF8CC8" or "FFE0DF")
+            end
+            part(f,v(o.x+o.radius*.58,.64,o.z),v(.54,.53,.55),"FFCD53","Ball","Neon")
+            continue
+        end
         local cube=part(f,t,v(o.w,o.h,o.d),o.color,nil,"SmoothPlastic",o.kind)
         cube.CanCollide=true
         if o.kind=="spire" then
@@ -219,6 +237,22 @@ return function(ws,light)
             for n=1,3 do
                 part(f,t*cf(0,n*3-6,0),v(4.12,.27,4.12),"51FAE9",nil,"Neon")
             end
+        end
+    end
+    -- Only the soft marked thickets can be entered. Ordinary cover remains solid.
+    for i,b in A.shrubs do
+        local model=make("Model",folders.Thickets,"Thicket"..i)
+        local tones=({"326D4C","397956","2B7859"})
+        for j=1,7 do
+            local a=j*2.4
+            local p=v(b.x,b.y+1.34,b.z)+polar(a,j==7 and 0 or b.r*.61,.58*math.sin(a))
+            local leaf=part(model,cf(p)*rot(.18,a,.2),v(b.r*.98,j==7 and 5.9 or 4.45,b.r*.86),
+                j%3==0 and "57A568" or tones[b.style],nil,"SmoothPlastic","Leaves")
+            leaf.CanQuery=false
+        end
+        for s=-1,1,2 do
+            local q=part(model,cf(b.x+s*.67,b.y+4.5,b.z)*rot(0,0,.76*s),v(.65,1.61,.48),"BCFF78",nil,"Neon","Bud")
+            q.CanQuery=false
         end
     end
     for _,o in ground:GetChildren() do o.CanCollide=true end
@@ -277,7 +311,7 @@ return function(ws,light)
     for k=1,52 do
         local t=k*2*pi/52
         local dir=polar(t,1)
-        local d=math.min(476/math.max(abs(dir.X),.001),412/math.max(abs(dir.Z),.001))
+        local d=math.min((A.X+94)/math.max(abs(dir.X),.001),(A.Z+94)/math.max(abs(dir.Z),.001))
         local p=dir*d-v(0,24,0)
         local h=rand(88,179)*(p.Z<0 and 1.22 or .83)
         local radius=rand(49,93)
@@ -325,7 +359,7 @@ return function(ws,light)
     end
     -- Landmark beacons sit high above the route and remain visible at dusk.
     for i,p in A.marks do
-        local y=(i==1 and 50 or (p.wet and -2 or A.support(p.x,p.z,75)+4))
+        local y=p.depth or (i==1 and 50 or (p.wet and -2 or A.support(p.x,p.z,75)+4))
         if p.bridge then y=11 end
         local pos=v(p.x,y,p.z)
         local core=gem(pos,1.83,p.hue)

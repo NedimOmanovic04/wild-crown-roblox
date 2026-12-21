@@ -9,7 +9,7 @@ return function(A,R,V)
         return p.Magnitude>.0001 and p.Unit or v(0,0,-1)
     end
     function M.center(a)
-        return a.pos+v(0,a.guard and 2 or (a.path<=2 and 1.25*R.size(a.rank) or 0),0)
+        return a.pos+v(0,a.guard and 2 or (R.feet(a.path) and (a.path==5 and .92 or 1.25)*R.size(a.rank) or 0),0)
     end
     function M.visible(a,b)
         local p,q=M.center(a),M.center(b)
@@ -26,15 +26,25 @@ return function(A,R,V)
     local function body(a)
         local scale=R.size(a.rank)
         if a.guard then return 2.6,4.8,0 end
-        if a.path>2 then return .75*scale,1.18*scale,.59*scale end
+        if not R.feet(a.path) then return .75*scale,1.18*scale,.59*scale end
         return .78*scale,2.03*scale,0
     end
     local function clearBody(x,y,z,r,h,offset)
         if A.ground(x,z)>y-offset+.02 then return false end
         for _,o in A.near(x,z) do
+            if o.kind=="lily" and offset==0 and y<o.top then continue end
             if o.top>y-offset+.02 and o.low<y+h-offset-.02 and A.inside(o,x,z,r) then return false end
         end
         return true
+    end
+    function M.canSurface(a)
+        local pos=a.pos
+        if pos.Y< -6.5 then return false end
+        local r,h=body(a)
+        for y=pos.Y,-.78,.36 do
+            if not clearBody(pos.X,y,pos.Z,r,h,0) then return false end
+        end
+        return clearBody(pos.X,-.78,pos.Z,r,h,0)
     end
     function M.push(a,delta)
         local p=a.pos
@@ -53,14 +63,19 @@ return function(A,R,V)
     end
     function M.jump(a,now)
         if a.guard or a.stun>now or a.tired or a.energy<5 then return end
-        if a.path<=2 and a.grounded and not a.swimming then
+        if a.path==5 and (a.grounded or a.swimming) and a.pos.Y>=-1.28 and now>=a.leapAt then
+            a.vertical=a.rank==1 and 41 or 32
+            a.grounded,a.swimming,a.diving=false,false,false
+            a.leapAt=now+.57
+            a.energy-=5
+        elseif a.path<=2 and a.grounded and not a.swimming then
             a.vertical=35.2
             a.grounded=false
             a.energy-=5
         elseif a.path==3 and not a.leap and a.pos.Y>=-4.2 and now>=a.leapAt and a.energy>=12 then
             local dir=a.move.Magnitude>.1 and a.move.Unit or a.dir
             local start=a.pos
-            local dist=a.rank==6 and 18 or 14
+            local dist=a.rank==R.maxRank and 18 or 14
             -- Check the entire path including the return. No jumping through
             -- bridge beams, banks, fallen trees or cave roofs.
             for i=1,dist*2 do
@@ -87,12 +102,19 @@ return function(A,R,V)
         local x,y,z=old.X,old.Y,old.Z
         local flying=a.path==4
         local fish=a.path==3
+        local amphibian=a.path==5
         local land=not flying and not fish
         local r,h,off=body(a)
-        local m=a.move*speed*dt
+        local m=(a.dash>now and a.dashDir or a.move)*speed*dt
         local dx,dz=m.X,m.Z
         local initialGround=A.ground(x,z)
-        if land then
+        if amphibian and a.lift<-.15 and y<.18 and initialGround< -1.55 and a.dash<=now then a.diving=true end
+        if amphibian and a.diving then
+            local rise=clamp(y+a.lift*speed*dt*.77,initialGround,math.max(initialGround,-.78))
+            if clearBody(x,rise,z,r,h,0) then y=rise end
+            a.vertical=0
+            if y>=-1 and a.lift>0 or initialGround>=-1.15 or a.dash>now then a.diving=false end
+        elseif land then
             if a.vertical<0 and a.grounded then a.vertical=0 end
             a.vertical=max(-62,a.vertical-78*dt)
             local vel=a.vertical*dt
@@ -114,6 +136,7 @@ return function(A,R,V)
             if flying then raised=max(raised,floor+1.35) end
             for _,o in A.near(xx,zz) do
                 if not A.inside(o,xx,zz,r) then continue end
+                if o.kind=="lily" and amphibian and oldFeet<o.top-.07 and (a.vertical>0 or a.diving) then continue end
                 if oldFeet>=o.top-.06 and raised-off<o.top then raised=o.top+off end
                 if oldFeet+h<=o.low+.06 and raised-off+h>o.low then raised=o.low-h+off end
                 if raised-off>=o.top-.015 or raised-off+h<=o.low+.015 then continue end
@@ -149,8 +172,9 @@ return function(A,R,V)
                 a.vertical=0
                 a.grounded=false
             end
+            if amphibian and a.diving and floor>=-1.15 then a.diving=false end
             a.swimming=floor<-.76 and y<.13 and not climbing
-            local base=max(floor,-.78)
+            local base=a.diving and floor or max(floor,-.78)
             if y<=base+.029 then
                 y=base
                 a.vertical=0
@@ -180,14 +204,33 @@ return function(A,R,V)
         local speed=baseSpeed
         local striding=a.move.Magnitude>.03 and a.stun<=now
         a.moving=striding or (a.path>=3 and abs(a.lift)>.03 and a.stun<=now)
-        if striding then a.dir=a.move.Unit end
-        if a.rush>now then speed*=2.07
+        if a.dash>now then a.dir=a.dashDir a.moving=true
+        elseif a.aim then a.dir=a.aim
+        elseif striding then a.dir=a.move.Unit end
+        if a.dash>now then speed=54
+        elseif a.rush>now then speed*=2.07
         elseif a.tired then speed*=.66
         elseif sprint then speed*=1.65 end
         if a.stun>now then speed=0 elseif a.slow>now then speed*=.44 end
         if a.swimming and a.path<=2 then speed*=.61 end
+        if a.path==4 and a.lift<-.4 then speed*=1.24 end
+        local old=a.pos
         resolve(a,dt,now,speed)
         if a.bot then return end
+        local travel=a.pos-old
+        local forward=M.flat(travel):Dot(a.dir)
+        -- Momentum is earned by measured motion. Holding Shift against a
+        -- wall, backpedalling and tapping the key give no attack bonus.
+        if sprint and striding and forward>dt*baseSpeed*.83 and a.dash<=now then
+            if a.runDir and a.runDir:Dot(a.dir)<.87 then a.runDist=0 end
+            a.runDir=a.dir
+            a.runDist=min(27,a.runDist+forward)
+            a.runUntil=now+.19
+        elseif now>a.runUntil then a.runDist=0 end
+        if a.path==4 and a.lift<-.2 and travel.Y<-.01 then
+            a.drop=min(32,a.drop-travel.Y)
+            a.diveUntil=now+.31
+        elseif now>a.diveUntil or a.lift>.2 then a.drop=0 end
         local energy=R.energy(a)
         local cost
         if a.climbing then cost=13
@@ -206,11 +249,19 @@ return function(A,R,V)
     end
     function M.cover(a)
         local p=a.pos
-        if p.Y>12 then return false end
-        for _,c in A.cover do
-            if math.abs(c.y-p.Y)<5.9 and (p.X-c.x)^2+(p.Z-c.z)^2<c.r^2 then return true end
+        if a.path~=3 then
+            for i,c in A.shrubs do
+                if p.Y>=c.y-2.2 and p.Y<=c.y+3.5 and
+                    (p.X-c.x)^2+(p.Z-c.z)^2<(.83*c.r)^2 then return "bush",i end
+            end
         end
-        return false
+        if a.path==5 and a.diving and p.Y< -3.5 then return "submerged" end
+        if p.Y< -1.4 and (a.path==3 or a.path==5) then
+            for _,c in A.cover do
+                if c.wet and abs(c.y-p.Y)<4.7 and (p.X-c.x)^2+(p.Z-c.z)^2<c.r^2 then return "timber" end
+            end
+        end
+        return nil
     end
     return M
 end

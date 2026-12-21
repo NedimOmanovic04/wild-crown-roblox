@@ -16,6 +16,18 @@ local sparks={}
 local missing={}
 local lake=workspace:WaitForChild("Lagoon"):WaitForChild("Water")
 local worldCamera=workspace.CurrentCamera
+local thickets=workspace:WaitForChild("Thickets")
+local insideBush
+local function revealBush(i)
+    if insideBush==i then return end
+    local function set(index,value)
+        local model=index and thickets:FindFirstChild("Thicket"..index)
+        if model then for _,p in model:GetChildren() do p.LocalTransparencyModifier=value end end
+    end
+    set(insideBush,0)
+    insideBush=i
+    set(i,.79)
+end
 
 local function tile(name,size,tone,material)
     local p=Instance.new("Part")
@@ -46,7 +58,7 @@ function View.portrait(viewport,path,rank)
     local focus=center.Position
     local radius=math.max(size.X,size.Y,size.Z)
     local aim=path==3 and vec(.86,.34,-.73) or (path==4 and vec(.44,.6,-1) or vec(.67,.35,-1))
-    local distance=radius*({1.91,1.96,1.91,1.68})[path]
+    local distance=radius*({1.91,1.96,1.91,1.68,1.73})[path]
     camera.CFrame=CFrame.lookAt(focus+aim.Unit*distance,focus)
     camera.Parent=viewport
     viewport.CurrentCamera=camera
@@ -75,7 +87,7 @@ local function itemModel(s)
     if s.kind=="fruit" then
         for j=-1,1 do dot(j*.49,math.abs(j)*-.24,0,.91,.91,.91,c,true) end
         dot(.28,.52,0,.89,.34,.4,"87EE56").CFrame*=rot(0,0,.44)
-    elseif s.kind=="spark" or s.kind=="crown" then
+    elseif s.kind=="spark" or s.kind=="rune" or s.kind=="crown" then
         dot(0,0,0,.96,.96,.96,c).CFrame*=rot(.74,0,.78)
         dot(0,1.04,0,.29,.29,.29,"FFFABE").CFrame*=rot(.63,0,.8)
         if s.kind=="crown" then
@@ -94,7 +106,14 @@ local function itemModel(s)
 end
 function View.effect(me,event,a,b)
     local own=me and creatures[me.id]
-    if event=="hit" then
+    if event=="dive" or event=="charge" or event=="catch" then
+        local target=creatures[a]
+        if target then
+            local c=event=="dive" and "8CE8FF" or event=="catch" and "94FFB1" or "FFD76B"
+            E.burst(target.pos+vec(0,1,0),c,5,10)
+            E.text(target.pos+vec(0,5,0),event=="dive" and "DIVE!" or event=="catch" and "SNAP!" or "CHARGE!",c)
+        end
+    elseif event=="hit" then
         local target=creatures[a]
         if target then E.text(target.pos+vec(0,target.s.guard and 7 or 3,0),"−"..b,"FFD5A4") end
         E.sound("action_jump_land.mp3",1.32)
@@ -122,7 +141,7 @@ local function bar(root,s)
     label.AlwaysOnTop=false
     label.MaxDistance=61
     label.Size=UDim2.fromOffset(132,31)
-    label.StudsOffsetWorldSpace=vec(0,(s.path<=2 and 4.31 or 2.41)*R.size(s.rank),0)
+    label.StudsOffsetWorldSpace=vec(0,(R.feet(s.path) and 4.31 or 2.41)*R.size(s.rank),0)
     label.Parent=root
     local name=Instance.new("TextLabel")
     name.Text=s.id<0 and R.paths[s.path].forms[s.rank] or s.name
@@ -224,7 +243,8 @@ function View.sync(me,units,empty,fields)
         u.s=s
         if u.bar then
             u.bar.Size=UDim2.fromScale(math.clamp(s.hp/s.max,0,1),1)
-            u.labelName.Text=s.drink and "Drinking" or (s.id<0 and R.paths[s.path].forms[s.rank] or s.name)
+            u.labelName.Text=s.windup and "!  STRIKE  !" or s.drink and "Drinking" or (s.id<0 and R.paths[s.path].forms[s.rank].."  ·  "..s.rank or s.name)
+            u.labelName.TextColor3=rgb(s.windup and "FF7650" or s.rank>me.rank and "FFB38D" or "FFF7D1")
         end
     end
     for id,u in creatures do if not used[id] then remove(u) creatures[id]=nil end end
@@ -234,15 +254,15 @@ local function movePart(u,name,pivot,angles)
     if part then part.model:PivotTo(pivot*part.frame*angles) end
 end
 
-local function animate(u,dt,t,own,dist)
+local function animate(u,dt,t,own,dist,look)
     local s=u.s
     local lerp=1-math.exp(-dt*(own and 26 or 17))
     u.pos=u.pos:Lerp(s.pos,lerp)
     local facing=u.dir:Lerp(s.dir,math.min(dt*17,1))
-    u.dir=facing.Magnitude>.05 and facing.Unit or s.dir
+    u.dir=own and look or (facing.Magnitude>.05 and facing.Unit or s.dir)
     local y=A.support(u.pos.X,u.pos.Z,u.pos.Y+.39)+.11
     if s.path~=3 and y<0 then y=.1 end
-    local airborne=(s.path>=3 or s.swim) and not s.guard
+    local airborne=(not R.feet(s.path) or s.swim) and not s.guard
     local walk=s.moving and 1 or 0
     local phase=t*(s.id<0 and 9 or 14)+s.id
     local sway=math.sin(phase)*walk
@@ -250,21 +270,21 @@ local function animate(u,dt,t,own,dist)
     local bounce=airborne and .18*breath or .11*math.abs(sway)+.027*breath
     local lunge=u.swing and math.sin(math.clamp((t-u.swing)/.31,0,1)*pi) or 0
     local pos=u.pos+vec(0,bounce+.05,0)+u.dir*lunge*1.03
-    local pivot=CFrame.lookAt(pos,pos+u.dir)*rot(-.15*lunge+(s.climb and .68 or 0),0,.025*sway)
+    local pivot=CFrame.lookAt(pos,pos+u.dir)*rot((s.flight and -.59 or 0)-.15*lunge+(s.climb and .68 or 0),0,.025*sway)
     if u.crown then
-        u.crown:PivotTo(cf(pos+vec(0,(s.path<3 and 3.9 or 2.24)*R.size(s.rank)+breath*.16,0))*rot(0,t,0))
+        u.crown:PivotTo(cf(pos+vec(0,(R.feet(s.path) and 3.9 or 2.24)*R.size(s.rank)+breath*.16,0))*rot(0,t,0))
     end
     if u.spirit then
         local side=vec(-u.dir.Z,0,u.dir.X)
-        local aim=pos-u.dir*2.35+side*2.06+vec(0,(s.path<3 and 2.72 or 1.32)+.37*breath,0)
+        local aim=pos-u.dir*2.35+side*2.06+vec(0,(R.feet(s.path) and 2.72 or 1.32)+.37*breath,0)
         if s.path==3 and not s.leap then aim=vec(aim.X,math.min(-.52,aim.Y),aim.Z) end
         u.follow=u.follow and u.follow:Lerp(aim,1-math.exp(-dt*7)) or aim
         u.spirit:PivotTo(CFrame.lookAt(u.follow,u.follow+u.dir)*rot(.16*breath,0,math.sin(t*4)*.14))
     end
     if s.drink then pivot*=rot(-.24,0,0) end
     if s.guard and s.guard==2 then pivot+=vec(0,1+breath*.43,0) end
-    if s.rush and t-(u.trail or 0)>.1 then E.burst(pos,"FF7122",2.4,3) u.trail=t end
-    if s.swim and s.moving and t-(u.ripple or 0)>.32 then
+    if (s.rush or s.lunging or s.flight) and t-(u.trail or 0)>.1 then E.burst(pos,s.rush and "FF7122" or "76EDFF",2.4,3) u.trail=t end
+    if s.swim and s.pos.Y> -4 and s.moving and t-(u.ripple or 0)>.32 then
         E.pulse(vec(pos.X,.13,pos.Z),"AAFEFF",2.6)
         u.ripple=t
     end
@@ -291,7 +311,7 @@ local function animate(u,dt,t,own,dist)
             movePart(u,"Tentacle"..j,pivot,rot(.2*math.sin(3*t+j),.19*math.cos(t*2+j),.19*math.sin(3*t+j)))
         end
     end
-    if s.path<=2 then
+    if R.feet(s.path) then
         for _,side in {"L","R"} do
             local step=(side=="L" and .49 or -.49)*sway
             movePart(u,"Front"..side,pivot,rot(step,0,0))
@@ -307,7 +327,7 @@ end
 function View.camera(target,offset)
     worldCamera=workspace.CurrentCamera
     worldCamera.CameraType=Enum.CameraType.Scriptable
-    worldCamera.FieldOfView=53
+    worldCamera.FieldOfView=65
     worldCamera.CFrame=CFrame.lookAt(target+offset,target)
     worldCamera.Focus=cf(target)
 end
@@ -317,25 +337,15 @@ local focus,slow=nil,0
 local params=RaycastParams.new()
 params.FilterType=Enum.RaycastFilterType.Include
 local solids={}
-for _,group in {"Grove","Cavern","Bridges","Mountain","Rocks","SunkenLogs","ValleyFloor","Steps","Temple","Islands"} do
+for _,group in {"Grove","Cavern","Bridges","Mountain","Rocks","SunkenLogs","Lilies","ValleyFloor","Steps","Temple","Islands"} do
     table.insert(solids,workspace:WaitForChild(group))
 end
 params.FilterDescendantsInstances=solids
--- Pull the camera in or move above a low obstruction, never dissolve scenery.
+-- Preserve the mouse pitch as well as yaw, including at a wall.
 local function frameCamera(from,offset)
     local hit=workspace:Raycast(from,offset,params)
     if not hit then return offset end
-    local best=offset.Unit*math.max(.25,hit.Distance-.66)
-    if hit.Distance<12 then
-        for _,rise in {8,17,29} do
-            local alt=offset*.25+vec(0,rise,0)
-            local obstruction=workspace:Raycast(from,alt,params)
-            if obstruction then alt=alt.Unit*math.max(.25,obstruction.Distance-.6) end
-            if alt.Magnitude>best.Magnitude then best=alt end
-            if best.Magnitude>12 then break end
-        end
-    end
-    return best
+    return offset.Unit*math.max(.25,hit.Distance-.66)
 end
 
 local function nearItems(me,t)
@@ -343,7 +353,7 @@ local function nearItems(me,t)
     for i,s in A.items do
         local dx,dz=s.x-origin.X,s.z-origin.Z
         local d=dx*dx+dz*dz
-        local valid=s.kind=="spark" or s.kind=="crown" and me.path~=4 or R.edible(me.path,s.kind)
+        local valid=s.kind=="spark" or s.kind=="rune" or s.kind=="crown" and me.path~=4 or R.edible(me.path,s.kind)
         if valid and not missing[i] and d<97^2 then
             local obj=sparks[i]
             if not obj then obj=itemModel(s) sparks[i]=obj end
@@ -351,16 +361,18 @@ local function nearItems(me,t)
         elseif sparks[i] then sparks[i]:Destroy() sparks[i]=nil end
     end
 end
-function View.frame(me,dt,t,offset)
+function View.frame(me,dt,t,offset,yaw)
     E.frame(t)
     local player=creatures[me.id]
     if not player then return end
-    lake.LocalTransparencyModifier=me.path==3 and .74 or (me.swim and .22 or .04)
+    revealBush(me.bush)
+    local look=vec(-math.sin(yaw),0,-math.cos(yaw))
+    lake.LocalTransparencyModifier=(me.path==3 or me.diving) and .76 or (me.swim and .22 or .04)
     slow+=dt
     local refresh=slow>.09
     for id,u in creatures do
         local dist=(u.s.pos-player.pos).Magnitude
-        if dist<58 or refresh then animate(u,dist<58 and dt or slow,t,id==me.id,dist) end
+        if dist<58 or refresh then animate(u,dist<58 and dt or slow,t,id==me.id,dist,look) end
     end
     if refresh then
         slow=0
@@ -368,18 +380,36 @@ function View.frame(me,dt,t,offset)
         nearItems(me,t)
         Lighting.ClockTime=14.5+3.75*math.sin((workspace:GetServerTimeNow()%720)/720*2*pi)
     end
-    local ideal=player.pos+vec(0,me.path<=2 and 1.46*R.size(me.rank) or .46,0)
-    if me.swim and me.path<=2 then ideal=player.pos+vec(0,1.87,0) end
+    local scale=R.size(me.rank)
+    local height=({2.21,2.28,.37,.64,1.58})[me.path]
+    local ideal=player.pos+vec(0,scale*height,0)
     if focus and (focus-ideal).Magnitude<19 then
         focus=focus:Lerp(ideal,1-math.exp(-dt*21))
     else focus=ideal end
     if workspace:Raycast(ideal,focus-ideal,params) then focus=ideal end
-    View.camera(focus,frameCamera(focus,offset))
+    local eye=offset.Magnitude<=3.1
+    local behind=not eye and frameCamera(focus,offset) or vec()
+    local close=eye or behind.Magnitude<scale*2.9
+    if player.close~=close then
+        player.close=close
+        for _,p in player.m:GetDescendants() do
+            if p:IsA("BasePart") then p.LocalTransparencyModifier=close and 1 or 0 end
+        end
+    end
+    if close then
+        player.highlight.Enabled=false
+        local eyePos=ideal+look*(scale*1.12)
+        if workspace:Raycast(ideal,eyePos-ideal,params) then eyePos=ideal end
+        View.camera(eyePos-offset.Unit*6,offset.Unit*6)
+    else
+        View.camera(focus,behind)
+    end
 end
 function View.clear()
     for id,u in creatures do remove(u) creatures[id]=nil end
     for i,m in sparks do m:Destroy() sparks[i]=nil end
     E.clear()
+    revealBush(nil)
     focus=nil
     lake.LocalTransparencyModifier=0
     Lighting.ClockTime=15.45

@@ -59,7 +59,7 @@ for k in A.guardians do
     local path=k==3 and 3 or 1
     local _,lost=battle(k,path,2,false)
     assert(lost,"A novice should have to evolve further or team up")
-    local _,rash=battle(k,path,6,false)
-    local careful=battle(k,path,6,true)
+    local _,rash=battle(k,path,R.maxRank,false)
+    local careful=battle(k,path,R.maxRank,true)
     assert(rash and careful,"Dodging should make a difference at max stage")
 end

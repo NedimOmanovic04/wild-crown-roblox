@@ -7,9 +7,11 @@ local store=game:GetService("ReplicatedStorage")
 -- Supply window sizes in headless Studio. Only this in-memory copy is instrumented.
 store.Interface.Source=string.gsub(store.Interface.Source,"local size=workspace%.CurrentCamera%.ViewportSize",
     'local size=Store:GetAttribute("TestViewport") or workspace.CurrentCamera.ViewportSize')
+store.Interface.Source=string.gsub(store.Interface.Source,"local size=overlay%.AbsoluteSize",
+    'local size=Store:GetAttribute("TestViewport") or overlay.AbsoluteSize')
 local client=game:GetService("StarterPlayer").StarterPlayerScripts.Play
 local server=game:GetService("ServerScriptService").Valley
-assert(#store.Fauna:GetChildren()==24 and #store.Guardians:GetChildren()==3)
+assert(#store.Fauna:GetChildren()==40 and #store.Guardians:GetChildren()==3)
 print("[DK2] Open",#workspace:GetDescendants())
 local check=Instance.new("RemoteEvent")
 check.Name="Check"
@@ -23,10 +25,12 @@ local function finish(msg)
     print("[DK2] Final",msg)
     game:GetService("StudioTestService"):EndTest(msg)
 end
-task.delay(125,function() finish("timeout") end)
+task.delay(160,function() finish("timeout") end)
 check.OnServerEvent:Connect(function(p,op,value)
     local a=sim.units[sessions[p].id]
-    if op=="rival" then
+    if op=="turn" then
+        check:FireClient(p,"facing",a.dir)
+    elseif op=="rival" then
         local rival=sim:add(99999,2,"Rival",1)
         rival.pos=a.pos+Vector3.new(2,0,0)
         a.safe,rival.safe=0,0
@@ -41,7 +45,7 @@ check.OnServerEvent:Connect(function(p,op,value)
         a.pos=Vector3.new(gate.x,gate.y,gate.z)
         a.vertical=0
     elseif op=="max" then
-        sim:award(a,2210)
+        sim:award(a,4400)
         if a.path==1 then
             sim:add(-600,2,"Prey",4,Vector3.new(a.pos.X,0,a.pos.Z-6))
         end
@@ -58,6 +62,8 @@ client.Source ..= [==[
 local check=Store:WaitForChild("Check")
 local A=require(Store.Atlas)
 local overflows={}
+local heading
+check.OnClientEvent:Connect(function(op,value) if op=="facing" then heading=value end end)
 local function checkText(parent)
     for _,o in parent:GetDescendants() do
         if (o:IsA("TextButton") or o:IsA("TextLabel")) and o.Text~="" and not o.TextFits then
@@ -98,9 +104,27 @@ local ok,err=pcall(function()
         print("[DK2] Passed 4 layout sizes",area.Name)
     end
     layouts(gui.WildCrown,gui.WildCrown.Choose.Paths)
-    for i=1,4 do
+    for i=1,5 do
         UI.send("choose",i)
         expect(function() return me and me.path==i and gui.Hunt.Enabled end,"select "..i)
+        assert(not gui.Hunt.Controls.Visible and not UI.hints)
+        UI.toggleHints()
+        assert(UI.hints and (gui.Hunt.Controls.Visible or UI.touch))
+        checkText(gui.Hunt)
+        UI.toggleHints()
+        if i==1 then
+            rotate(-math.pi/(.0048*2),0)
+            zoom=2
+            expect(function()
+                local cam=workspace.CurrentCamera.CFrame
+                return cam.LookVector.X<-.9 and (cam.Position-me.pos).Magnitude<3
+            end,"mouse yaw and first person")
+            task.wait(.4)
+            check:FireServer("turn")
+            expect(function() return heading and heading.X<-.98 end,"server aim while stationary")
+            yaw,zoom=0,17
+            task.wait(.3)
+        end
         down[K.W]=true
         expect(function() return me.xp>21 or me.rank>1 end,"real food and XP "..i)
         down[K.W]=nil
@@ -108,15 +132,25 @@ local ok,err=pcall(function()
         checkText(gui.Hunt)
         UI.book()
         task.wait(.42)
-        assert(gui.Hunt.Atlas.Visible)
+        assert(gui.Hunt.Atlas.Visible and gui.Hunt.Atlas.Terrain.You.Visible and gui.Hunt.Atlas.Terrain.Waypoint.Visible)
         checkText(gui.Hunt)
-        if i==1 then layouts(gui.Hunt,gui.Hunt.Atlas) end
+        if i==1 then
+            layouts(gui.Hunt,gui.Hunt.Atlas)
+            local terrain=gui.Hunt.Atlas.Terrain
+            assert(terrain.You.ZIndex>terrain.Waypoint.ZIndex and
+                (terrain.You.AbsolutePosition-terrain.Waypoint.AbsolutePosition).Magnitude>25,"overlapping pins")
+        end
         UI.book()
+        expect(function() return gui.Hunt.Objective.Visible end,"quest pointer "..i)
         check:FireServer("spirit")
         expect(function() return workspace.Echoes:FindFirstChild(A.trails[i].spirit) end,"spirit "..i)
         task.wait(.35)
         check:FireServer("max")
-        expect(function() return me.rank==6 and me.points>0 end,"boss "..i)
+        expect(function() return me.rank==8 and me.points>0 end,"boss "..i)
+        UI.toggleHints()
+        task.wait(.25)
+        checkText(gui.Hunt)
+        UI.toggleHints()
         UI.stats()
         task.wait(.34)
         assert(gui.Hunt.Progress.Visible)

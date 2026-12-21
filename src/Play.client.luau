@@ -12,15 +12,18 @@ end
 cameraMode()
 local View=require(Store:WaitForChild("View"))
 local UI=require(Store:WaitForChild("Interface"))
-local yaw,zoom,angle=0,32,.67
+local yaw,zoom,angle=0,18,.25
+local cursor,focused=false,true
+local systemMenu=game:GetService("GuiService")
 local clock,turn,held,acc=0,false,false,0
-local nums={[K.One]=1,[K.Two]=2,[K.Three]=3,[K.Four]=4}
+local nums={[K.One]=1,[K.Two]=2,[K.Three]=3,[K.Four]=4,[K.Five]=5}
 local down={}
 
 local function release()
     down={}
     held=false
     turn=false
+    Input.MouseIconEnabled=true
     Input.MouseBehavior=Enum.MouseBehavior.Default
 end
 
@@ -40,6 +43,12 @@ Input.InputBegan:Connect(function(i,used)
         if nums[i.KeyCode] then send("choose",nums[i.KeyCode]) end
         return
     end
+    if i.KeyCode==K.LeftAlt or i.KeyCode==K.RightAlt then
+        cursor=not cursor
+        release()
+        return
+    end
+    if i.KeyCode==K.H then UI.toggleHints() return end
     if i.KeyCode==K.M then UI.book() return end
     if i.KeyCode==K.B then UI.stats() return end
     if UI.modal() then
@@ -48,8 +57,7 @@ Input.InputBegan:Connect(function(i,used)
     end
     down[i.KeyCode]=true
     if i.UserInputType==Enum.UserInputType.MouseButton2 then
-        turn=true
-        Input.MouseBehavior=Enum.MouseBehavior.LockCurrentPosition
+        if cursor then turn=true Input.MouseBehavior=Enum.MouseBehavior.LockCurrentPosition end
     elseif i.UserInputType==Enum.UserInputType.MouseButton1 or i.KeyCode==K.F then
         held=true
         send("attack")
@@ -65,20 +73,24 @@ Input.InputEnded:Connect(function(i)
         Input.MouseBehavior=Enum.MouseBehavior.Default
     elseif i.UserInputType==Enum.UserInputType.MouseButton1 or i.KeyCode==K.F then held=false end
 end)
-Input.WindowFocusReleased:Connect(release)
+Input.WindowFocusReleased:Connect(function() focused=false release() end)
+Input.WindowFocused:Connect(function() focused=true end)
+systemMenu.MenuOpened:Connect(release)
+local function rotate(dx,dy)
+    yaw=(yaw-dx*.0048+math.pi)%(2*math.pi)-math.pi
+    angle=math.clamp(angle+dy*.0038,-.69,1.24)
+end
 Input.InputChanged:Connect(function(i)
     if not me or UI.modal() then return end
     if i.UserInputType==Enum.UserInputType.MouseWheel then
-        zoom=math.clamp(zoom-i.Position.Z*2.5,18,52)
+        zoom=math.clamp(zoom-i.Position.Z*2,2,52)
     elseif turn and i.UserInputType==Enum.UserInputType.MouseMovement then
-        yaw-=i.Delta.X*.005
-        angle=math.clamp(angle+i.Delta.Y*.004,.34,1.18)
+        rotate(i.Delta.X,i.Delta.Y)
     end
 end)
 Input.TouchMoved:Connect(function(i,used)
     if used or not me or UI.modal() then return end
-    yaw-=i.Delta.X*.005
-    angle=math.clamp(angle+i.Delta.Y*.004,.39,1.17)
+    rotate(i.Delta.X,i.Delta.Y)
 end)
 
 local function move()
@@ -88,21 +100,22 @@ local function move()
     local v=vec(x,0,z)
     if v.Magnitude>1 then v=v.Unit end
     v=CFrame.Angles(0,yaw,0):VectorToWorldSpace(v)
-    if UI.modal() then wire:FireServer("move",0,0,0,false,false,false) return end
-    wire:FireServer("move",v.X,v.Z,lift,key(K.LeftShift,"run")==true,held or UI.keys.attack==true,key(K.G,"drink")==true)
+    if not focused or systemMenu.MenuIsOpen or UI.modal() then wire:FireServer("move",0,0,0,false,false,false) return end
+    wire:FireServer("move",v.X,v.Z,lift,key(K.LeftShift,"run")==true,held or UI.keys.attack==true,key(K.G,"drink")==true,yaw)
 end
 
 wire.OnClientEvent:Connect(function(kind,a,b,c,d)
     if kind=="state" then
         if not me then
             release()
-            yaw,angle,zoom=0,(a.path==3 and .93 or .66),a.path==4 and 34 or 27
+            yaw,angle,zoom=0,a.path==3 and .16 or .28,17
+            cursor=false
             UI.inMenu(false)
-            UI.message("Follow the sparks to food",({"Catch green glowbugs or hunt for food.","Look for red berries.","Eat krill. Dive for bonus XP.","Fly low to gather berries and glowbugs."})[a.path],3.6)
+            if UI.hints then UI.message("Follow the sparks to food",({"Catch green glowbugs or hunt for food.","Look for red berries.","Eat krill. Dive for bonus XP.","Fly low to gather berries and glowbugs.","Leap across lily pads. Dive with Q."})[a.path],3.6) end
         end
         me=a
         View.sync(a,b,c,d)
-        UI.update(a,c,d,yaw)
+        UI.update(a,c,d,yaw,b)
     elseif kind=="menu" then
         release()
         me=nil
@@ -131,16 +144,28 @@ Run:BindToRenderStep("WildCrown",Enum.RenderPriority.Camera.Value+5,function(dt)
     local t=os.clock()
     UI.frame(t)
     if me then
+        local locked=focused and Input.MouseEnabled and not UI.touch and not UI.modal() and
+            not cursor and not systemMenu.MenuIsOpen and not Input:GetFocusedTextBox() and me.respawn<=0
+        if locked then
+            Input.MouseBehavior=Enum.MouseBehavior.LockCenter
+            local delta=Input:GetMouseDelta()
+            rotate(delta.X,delta.Y)
+        elseif not turn and Input.MouseBehavior==Enum.MouseBehavior.LockCenter then
+            Input.MouseBehavior=Enum.MouseBehavior.Default
+        end
+        if Input.MouseIconEnabled==locked then Input.MouseIconEnabled=not locked end
         acc+=dt
         if acc>=1/20 then
             acc%=1/20
             move()
         end
-        local tilt=me.path==3 and math.max(.81,angle) or angle
-        local distance=me.boss and math.max(zoom,42) or zoom
+        local tilt=angle
+        local distance=zoom
         local offset=vec(math.sin(yaw)*math.cos(tilt),math.sin(tilt),math.cos(yaw)*math.cos(tilt))*distance
-        View.frame(me,dt,t,offset)
+        View.frame(me,dt,t,offset,yaw)
+        UI.navigation(me,yaw)
     else
+        if not Input.MouseIconEnabled then Input.MouseIconEnabled=true end
         local a=.53+.17*math.sin(clock*.12)
         View.camera(vec(-108,15,42),vec(163*math.sin(a),63,163*math.cos(a)))
     end

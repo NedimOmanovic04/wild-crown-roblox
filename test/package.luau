@@ -4,7 +4,7 @@ local fs=require("@lune/fs")
 local args=require("@lune/process").args
 local A=require("../src/Atlas")
 local R=require("../src/Rules")
-local game=rb.deserializePlace(fs.readFile(args[1] or "WildCrown.rbxl"))
+local game=rb.deserializePlace(fs.readFile(args[1] or "WildCrown-v3.rbxl"))
 local store=game:GetService("ReplicatedStorage")
 local ws=game:GetService("Workspace")
 local server=game:GetService("ServerScriptService")
@@ -19,7 +19,7 @@ for _,item in game:GetDescendants() do
 end
 assert(scripts==12 and not store:FindFirstChild("Check") and store.Wild:IsA("RemoteEvent"))
 assert(server.Valley:IsA("Script"))
-assert(#store.Fauna:GetChildren()==24 and #store.Guardians:GetChildren()==3)
+assert(#store.Fauna:GetChildren()==40 and #store.Guardians:GetChildren()==3)
 for i,path in R.paths do
     for j,name in path.forms do
         local m=store.Fauna["Form"..i.."_"..j]
@@ -30,6 +30,12 @@ end
 for i,g in A.guardians do
     local m=store.Guardians["Guard"..i]
     assert(m.PrimaryPart and m.Head.PrimaryPart,g.name)
+end
+assert(#ws.Thickets:GetChildren()==#A.shrubs)
+for i in A.shrubs do
+    local plant=ws.Thickets["Thicket"..i]
+    assert(#plant:GetChildren()==9)
+    for _,leaf in plant:GetChildren() do assert(not leaf.CanCollide and not leaf.CanQuery) end
 end
 local solids={}
 for _,object in ws:GetDescendants() do
@@ -47,7 +53,7 @@ for _,part in ws.ValleyFloor:GetChildren() do
     assert(part.CanCollide and part.CanQuery and part.Transparency==0)
     facets+=1
 end
-assert(facets>=A.X*2*A.Z*2/A.step^2*3)
+assert(facets==(#A.xs-1)*(#A.zs-1)*4)
 local logCount=0
 for i,o in A.objects do
     local key=o.group.."/"..o.kind
@@ -56,6 +62,7 @@ for i,o in A.objects do
     local target=rb.Vector3.new(o.x,o.y,o.z)
     local size=rb.Vector3.new(o.w,o.h,o.d)
     local right=rb.Vector3.new(o.c,0,-o.s)
+    if o.radius then size=rb.Vector3.new(o.h,o.w,o.d) right=rb.Vector3.new(0,1,0) end
     for j,p in list do
         if (p.CFrame.Position-target).Magnitude<.01 and (p.Size-size).Magnitude<.01 and
             p.CFrame.RightVector:Dot(right)>.9999 then
@@ -69,6 +76,6 @@ for i,o in A.objects do
     if o.group=="SunkenLogs" and o.kind=="log" then logCount+=1 end
 end
 assert(logCount>=4)
-print("PASS",scripts,"release scripts, exact sources, 24 playable forms, 3 guardians, no test hooks")
+print("PASS",scripts,"release scripts, exact sources, 40 playable forms, 3 guardians, no test hooks")
 print("PASS",facets,"solid terrain facets,",#A.objects,"matched opaque colliders,",logCount,"sunken logs")
-print("World",#A.items,"collectibles,",#A.beasts,"wild animals,",#A.cover,"hiding spots")
+print("World",#A.items,"collectibles,",#A.beasts,"wild animals,",#A.shrubs,"bushes",#A.pads,"lily pads")
