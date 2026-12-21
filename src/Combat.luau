@@ -49,6 +49,7 @@ return function(Sim,R,A,M,V)
     local function harm(self,a,b,n)
         if not eligible(self,a,b) then return false end
         n*=R.matchup(a,b)
+        if R.boost(a,"fury",self.time) then n*=1.35 end
         if b.armor>self.time then n*=.34 end
         if b.guard then
             b.contributors[a.id]=(b.contributors[a.id] or 0)+n

@@ -20,6 +20,11 @@ local function include(parent,kind,file,name)
 end
 
 include(storage,"ModuleScript","Rules")
+include(storage,"ModuleScript","Catalog")
+include(storage,"ModuleScript","Backpack")
+include(storage,"ModuleScript","Flight")
+include(server,"ModuleScript","Inventory")
+include(server,"ModuleScript","Shop")
 include(storage,"ModuleScript","Atlas")
 include(server,"ModuleScript","Simulation")
 include(server,"ModuleScript","Combat")
@@ -37,7 +42,7 @@ include(storage,"ModuleScript","Interface")
 include(storage,"ModuleScript","Effects")
 include(storage,"ModuleScript","Map")
 include(client,"LocalScript","Play.client","Play")
-local out=args[1] or "WildCrown-v4.rbxl"
+local out=args[1] or "WildCrown-v5.rbxl"
 local bytes=rb.serializePlace(data)
 local check=rb.deserializePlace(bytes)
 assert(#check:GetService("ReplicatedStorage").Fauna:GetChildren()==40)

@@ -124,7 +124,7 @@ return function(A,R,V)
             y=clamp(y+a.lift*speed*dt*.63,initialGround+off,-.68)
         else
             local base=max(initialGround,0)
-            y=clamp(y+a.lift*speed*dt*.82,base+1.36,88)
+            y=clamp(y+a.lift*speed*dt*(a.bot and .82 or 1),base+1.36,88)
         end
         local oldFeet=old.Y-off
         local climbing=false

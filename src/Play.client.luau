@@ -12,6 +12,7 @@ end
 cameraMode()
 local View=require(Store:WaitForChild("View"))
 local UI=require(Store:WaitForChild("Interface"))
+local flight=require(Store:WaitForChild("Flight"))
 local yaw,zoom,angle=0,18,.25
 local cursor,focused=false,true
 local systemMenu=game:GetService("GuiService")
@@ -60,6 +61,7 @@ local function began(i,used)
         elseif k==K.Return or k==K.KeypadEnter then UI.confirmSwitch() end
         return
     end
+    if k==K.I then UI.bag() return end
     if used then return end
     if k==K.P then UI.switchPath() return end
     if k==K.M then UI.book() return end
@@ -79,7 +81,7 @@ local function began(i,used)
     elseif i.UserInputType==Enum.UserInputType.MouseButton1 or i.KeyCode==K.F then
         held=true
         send("attack")
-    elseif i.KeyCode==K.Space then send("jump")
+    elseif i.KeyCode==K.Space and me.path~=4 then send("jump")
     elseif i.KeyCode==K.E then send("skill")
     elseif i.KeyCode==K.R then send("second")
     elseif nums[i.KeyCode] and me.points>0 then send("up",nums[i.KeyCode]) end
@@ -97,7 +99,7 @@ systemMenu.MenuOpened:Connect(release)
 Input.TextBoxFocused:Connect(release)
 local function rotate(dx,dy)
     yaw=(yaw-dx*.0048+math.pi)%(2*math.pi)-math.pi
-    angle=math.clamp(angle+dy*.0038,-.69,1.24)
+    angle=math.clamp(angle+dy*.0038,me and me.path==4 and -1.38 or -.69,me and me.path==4 and 1.38 or 1.24)
 end
 -- Keep every mouse event between frames. Reading just GetMouseDelta after
 -- resetting LockCenter could lose motion when keyboard input was also busy.
@@ -111,10 +113,11 @@ local function changed(i)
     end
 end
 Input.InputChanged:Connect(changed)
-Input.TouchMoved:Connect(function(i,used)
-    if used or not playing() then return end
-    rotate(i.Delta.X,i.Delta.Y)
-end)
+-- Touch ownership is decided on touch-down, independently of the
+-- joystick and action fingers. Crossing another control keeps ownership.
+UI.look=function(dx,dy)
+    if playing() then rotate(dx*1.23,dy*1.23) end
+end
 
 local function updateLook()
     local active=playing()
@@ -141,8 +144,12 @@ local function move()
     local z=(key(K.S) and 1 or 0)-(key(K.W) and 1 or 0)+UI.stick.Y
     local lift=(key(K.Space,"jump") and 1 or 0)-((key(K.LeftControl,"down") or key(K.Q)) and 1 or 0)
     local v=vec(x,0,z)
-    if v.Magnitude>1 then v=v.Unit end
-    v=CFrame.Angles(0,yaw,0):VectorToWorldSpace(v)
+    if me.path==4 then
+        v,lift=flight(x,z,yaw,angle,Vector3)
+    else
+        if v.Magnitude>1 then v=v.Unit end
+        v=CFrame.Angles(0,yaw,0):VectorToWorldSpace(v)
+    end
     wire:FireServer("move",v.X,v.Z,lift,key(K.LeftShift,"run")==true,held or UI.keys.attack==true,key(K.G,"drink")==true,yaw)
 end
 
@@ -150,10 +157,9 @@ wire.OnClientEvent:Connect(function(kind,a,b,c,d)
     if kind=="state" then
         if not me then
             release()
-            yaw,angle,zoom=0,a.path==3 and .16 or .28,17
+            yaw,angle,zoom=0,a.path==4 and 0 or (a.path==3 and .16 or .28),17
             cursor=false
             UI.inMenu(false)
-            if UI.hints then UI.message("Follow the sparks to food",({"Catch green glowbugs or hunt for food.","Look for red berries.","Eat krill. Dive for bonus XP.","Fly low to gather berries and glowbugs.","Leap across lily pads. Dive with Q."})[a.path],3.6) end
         end
         me=a
         View.sync(a,b,c,d)
@@ -164,6 +170,11 @@ wire.OnClientEvent:Connect(function(kind,a,b,c,d)
         UI.inMenu(true)
         UI.journal(a)
         View.clear()
+    elseif kind=="inventory" then
+        View.style(a.skin,a.trail)
+        UI.inventory(a,b)
+    elseif kind=="loading" then
+        UI.inventory(nil)
     elseif kind=="journal" then
         UI.journal(a)
     elseif kind=="effect" and me then
@@ -178,6 +189,14 @@ pcall(function()
     Gui:SetCoreGuiEnabled(Enum.CoreGuiType.Backpack,false)
     Gui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,false)
 end)
+-- Roblox's default character thumbstick must not cover our custom pad.
+if Input.TouchEnabled then
+    task.spawn(function()
+        local scripts=game:GetService("Players").LocalPlayer:WaitForChild("PlayerScripts")
+        local module=scripts:WaitForChild("PlayerModule",10)
+        if module then require(module):GetControls():Disable() end
+    end)
+end
 UI.inMenu(true)
 UI.resize()
 wire:FireServer("journal")

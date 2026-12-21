@@ -82,7 +82,7 @@ return function(R,V,A,Motion,Combat)
 
     function Sim:award(a,n)
         if a.bot or a.dead or n<=0 then return end
-        a.xp+=n
+        a.xp+=R.boost(a,"wisdom",self.time) and n*2 or n
         while a.xp>=R.costs[a.rank] do
             a.xp-=R.costs[a.rank]
             local event
@@ -146,6 +146,10 @@ return function(R,V,A,Motion,Combat)
         if aim then a.aim=aim a.dir=aim end
         a.move=move.Magnitude>1 and move.Unit or move
         a.lift=math.clamp(lift,-1,1)
+        if a.path==4 then
+            local length=math.max(1,math.sqrt(a.move.Magnitude^2+a.lift^2))
+            a.move,a.lift=a.move/length,a.lift/length
+        end
         a.running=sprint
         a.attackHeld=held
         a.holdDrink=drink==true
@@ -163,11 +167,18 @@ return function(R,V,A,Motion,Combat)
                     local d=(p.X-s.x)^2+(p.Z-s.z)^2
                     if d>16 or math.abs(p.Y-s.y)>4.25 then continue end
                     local edible=R.edible(a.path,s.kind)
-                    if not edible and s.kind~="spark" and s.kind~="crown" and s.kind~="rune" then continue end
+                    if not R.food[s.kind].loot and not edible and s.kind~="spark" and s.kind~="crown" and s.kind~="rune" then continue end
                     local h=R.food[s.kind]
                     if s.kind=="crown" and (p.Y<32 or a.path==4) then continue end
                     local center=M.center(a)
                     if not A.clear(center.X,center.Y,center.Z,s.x,s.y,s.z) then continue end
+                    if h.loot then
+                        if self.pickup and self.pickup(a,s.kind,i) then
+                            self.ready[i]=self.time+(s.kind=="token" and 105 or 240)
+                            self.events(a,"loot",s.kind,i)
+                        end
+                        continue
+                    end
                     self.ready[i]=self.time+(s.kind=="crown" and 120 or 35)
                     if edible then
                         a.food=min(100,a.food+h.food)
@@ -383,6 +394,10 @@ return function(R,V,A,Motion,Combat)
         M.step(a,dt,self.time,speed)
         if self.time-a.lastHit>7 and a.food>15 then a.hp=min(R.health(a),a.hp+dt*2.5) end
         if not a.bot then
+            if R.boost(a,"regen",self.time) then
+                local maxHP=R.health(a)
+                a.hp=min(maxHP,a.hp+maxHP*.05*dt)
+            end
             survival(self,a,dt)
             if a.dead then return end
             if a.dash>self.time then self:snap(a)

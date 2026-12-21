@@ -128,7 +128,7 @@ for i,path in R.paths do
     earned[i]=label(card,"★",177,12,34,29,20,gold,heavy)
     earned[i].Visible=false
 end
-local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Choose     •     P   Switch path     •     M   Map     •     Alt   Cursor",0,0,650,32,17,cream)
+local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Play    •    P   Path    •    I   Inventory    •    M   Map    •    Alt   Cursor",0,0,650,32,17,cream)
 tip.AnchorPoint=vec(.5,0)
 tip.TextStrokeTransparency=.5
 
@@ -173,20 +173,29 @@ local cancel=button(confirm,"Stay",touch and "Stay" or "P   Stay",20,102,167,45,
 local go=button(confirm,"Leave",touch and "Switch" or "Enter   Switch",201,102,167,45,"A84D3D")
 
 
-local toast=layer(overlay,"Compass",UDim2.new(.5,0,0,7),off(410,59),ink,15,.09,vec(.5,0))
-local toastScale=scale(toast)
-local notice=label(toast,"",0,3,410,26,19,gold,heavy)
-local note=label(toast,"",0,30,410,23,15,cream)
-local arrow=label(toast,"▲",12,4,24,24,18,sea,heavy)
-local bossBar=meter(toast,"Boss",12,54,386,5,"FF6C5F")
-bossBar.Parent.Visible=false
-local toastEnd=0
 local active,warning
-function UI.message(main,small,duration)
-    note.TextColor3=rgb(cream)
-    notice.Text,note.Text=main,small or ""
-    arrow.Visible=false
-    toastEnd=os.clock()+(duration or 2.45)
+local bag=require(Store:WaitForChild("Backpack"))(overlay,layer,button,label,scale,outline,UI,View)
+local inventory=button(hud,"Bag","",0,167,258,40,"194359")
+outline(inventory,sea,.45)
+label(inventory,touch and "Inventory" or "I   Inventory",13,0,122,40,17,cream,heavy,true)
+local wallet=label(inventory,"…",131,0,119,40,16,gold)
+wallet.Name="Wallet"
+local timers=label(hud,"",0,208,258,24,15,sea,heavy)
+timers.TextStrokeTransparency=.1
+local notice=label(hud,"",0,233,258,42,15,gold,heavy)
+notice.TextStrokeTransparency=.08
+notice.TextWrapped=true
+local bossBar=meter(hud,"Boss",4,231,250,4,"FF6C5F")
+bossBar.Parent.Visible=false
+local messageEnd=0
+local function message(txt)
+    notice.Text=txt
+    messageEnd=os.clock()+2.5
+end
+function UI.inventory(data,msg)
+    bag.update(data,msg)
+    wallet.Text=data and data.tokens.." tokens" or "…"
+    if msg and not bag.visible() then message(msg) end
 end
 
 local actions=layer(overlay,"Controls",UDim2.new(.5,0,1,-10),off(774,60),ink,16,.065,vec(.5,1))
@@ -195,8 +204,9 @@ UI.hints=false
 actions.Visible=false
 function UI.toggleHints()
     UI.hints=not UI.hints
-    hints.Text=UI.hints and (touch and "Hide tips" or "H  Hide") or (touch and "Tips" or "H  Tips")
+    hints.Text=UI.hints and (touch and "Close" or "H  Close") or (touch and "Tips" or "H  Tips")
     actions.Visible=UI.hints and not touch
+    if touch and UI.hints and active then message(active.path==4 and "Move forward and swipe to steer." or "Drag left to move. Swipe right to look.") end
 end
 hints.Activated:Connect(UI.toggleHints)
 local control=label(actions,"",0,4,774,25,16,cream)
@@ -224,14 +234,23 @@ local mission=label(panel,"",22,325,507,37,15,gold)
 mission.TextWrapped=true
 local closePanel=button(panel,"Close","×",495,12,38,34)
 local function dismiss()
+    bag.show(false)
     panel.Visible=false
     confirm.Visible=false
     if map.visible() then map.toggle() end
 end
 local function neutral()
-    UI.keys={}
+    UI.resetTouch()
     if UI.release then UI.release() end
 end
+function UI.bag()
+    if not active or active.respawn>0 then return end
+    local show=not bag.visible()
+    dismiss()
+    neutral()
+    bag.show(show,active)
+end
+inventory.Activated:Connect(UI.bag)
 function UI.book()
     if not active or active.respawn>0 then return end
     local show=not map.visible()
@@ -261,7 +280,7 @@ function UI.confirmSwitch()
 end
 function UI.confirming() return confirm.Visible end
 function UI.spending() return panel.Visible end
-function UI.modal() return panel.Visible or map.visible() or confirm.Visible end
+function UI.modal() return bag.visible() or panel.Visible or map.visible() or confirm.Visible end
 open.Activated:Connect(UI.book)
 pointsBtn.Activated:Connect(UI.stats)
 closePanel.Activated:Connect(dismiss)
@@ -275,32 +294,81 @@ local pad=layer(overlay,"Movement",UDim2.new(0,27,1,-27),off(140,140),ink,80,.38
 local padScale=scale(pad)
 pad.Visible=touch
 pad.Active=true
-local knob=layer(pad,"Compass",rel(.5,.5),off(51,51),"F6E9BC",55,.14,middle)
-local drag
+outline(pad,"ABEFE4",.44,2)
+local knob=layer(pad,"Stick",rel(.5,.5),off(56,56),"F6E9BC",55,.14,middle)
+local drag,look,lastPosition
+local buttons={}
+function UI.resetTouch()
+    UI.keys={}
+    UI.stick=vec(0,0)
+    drag,look,lastPosition=nil,nil,nil
+    knob.Position=rel(.5,.5)
+    for _,entry in buttons do
+        entry.owner=nil
+        entry.b.BackgroundTransparency=.1
+    end
+end
+local function available(i)
+    return UI.touch and i.UserInputType==Enum.UserInputType.Touch and active and active.respawn<=0 and not UI.modal()
+end
 local function slide(input)
     local offset=vec(input.Position.X,input.Position.Y)-pad.AbsolutePosition-pad.AbsoluteSize/2
-    local normalized=offset/(pad.AbsoluteSize.X*.36)
+    local normalized=offset/math.max(1,pad.AbsoluteSize.X*.36)
     UI.stick=normalized.Magnitude>1 and normalized.Unit or normalized
     knob.Position=rel(.5+.36*UI.stick.X,.5+.36*UI.stick.Y)
 end
-pad.InputBegan:Connect(function(i)
-    if i.UserInputType==Enum.UserInputType.Touch then drag=i slide(i) end
-end)
-Input.InputChanged:Connect(function(i) if i==drag then slide(i) end end)
-Input.InputEnded:Connect(function(i)
+local function beginStick(i)
+    if available(i) and not drag then
+        if i==look then look=nil end
+        drag=i
+        slide(i)
+    end
+end
+pad.InputBegan:Connect(beginStick)
+local function beginLook(i,used)
+    if used or look or i==drag or not available(i) or i.Position.X<overlay.AbsoluteSize.X*.48 then return end
+    for _,entry in buttons do if entry.owner==i then return end end
+    look,lastPosition=i,i.Position
+end
+local function moveFinger(i)
+    if i==drag then slide(i)
+    elseif i==look then
+        local d=i.Position-lastPosition
+        lastPosition=i.Position
+        if UI.look then UI.look(d.X,d.Y) end
+    end
+end
+local function liftFinger(i)
     if i==drag then drag=nil UI.stick=vec(0,0) knob.Position=rel(.5,.5) end
-end)
+    if i==look then look,lastPosition=nil,nil end
+    for key,entry in buttons do
+        if i==entry.owner then
+            entry.owner=nil
+            entry.b.BackgroundTransparency=.1
+            UI.keys[key]=false
+        end
+    end
+end
+Input.TouchStarted:Connect(beginLook)
+Input.TouchMoved:Connect(moveFinger)
+Input.TouchEnded:Connect(liftFinger)
+Input.WindowFocusReleased:Connect(UI.resetTouch)
+game:GetService("GuiService").MenuOpened:Connect(UI.resetTouch)
+local function pressButton(key,i)
+    local entry=buttons[key]
+    if not available(i) or not entry.b.Visible or entry.owner then return end
+    if i==look then look=nil end
+    entry.owner=i
+    entry.b.BackgroundTransparency=.42
+    UI.keys[key]=true
+    if key=="attack" or key=="jump" or key=="skill" or key=="second" then UI.send(key) end
+end
 local function touchKey(key,str,x,y,w,h,c)
     local b=button(touchPad,key,str,x,y,w,h,c)
-    b.InputBegan:Connect(function(i)
-        if i.UserInputType==Enum.UserInputType.Touch then
-            UI.keys[key]=true
-            if key=="attack" or key=="jump" or key=="skill" or key=="second" then UI.send(key) end
-        end
-    end)
-    b.InputEnded:Connect(function(i)
-        if i.UserInputType==Enum.UserInputType.Touch then UI.keys[key]=false end
-    end)
+    b.BackgroundTransparency=.1
+    outline(b,cream,.68)
+    buttons[key]={b=b}
+    b.InputBegan:Connect(function(i) pressButton(key,i) end)
     return b
 end
 touchKey("attack","Attack",127,81,93,70,"AA5538")
@@ -349,13 +417,12 @@ function UI.resize()
     end
     panelScale.Scale=math.min((size.X-26)/552,(size.Y-83)/376,1.25)
     actionsScale.Scale=math.min((size.X-22)/774,unit*1.05)
-    local space=(size.X-258*unit-190*infoScale.Scale-45)/410
-    toastScale.Scale=math.max(.62,math.min(unit*1.1,space))
-    toast.Position=space<.62 and UDim2.new(.5,0,0,math.max(160*unit,227*infoScale.Scale)+14) or UDim2.new(.5,129*unit-95*infoScale.Scale,0,7)
+    bag.resize(size)
     confirmScale.Scale=math.min(size.X/428,math.max(.8,unit))
     respawnScale.Scale=confirmScale.Scale
-    touchScale.Scale=math.clamp(math.min(size.X/722,size.Y/581),.61,1.22)
-    padScale.Scale=touchScale.Scale
+    touchScale.Scale=math.min((size.X-38)/411,math.clamp(size.Y/540,.61,1.22))
+    padScale.Scale=math.min(touchScale.Scale,(size.Y-66-210*unit)/140,1.16)
+    padScale.Scale=math.max(.52,padScale.Scale)
     map.resize(size)
     if touch then
         actions.Visible=false
@@ -371,48 +438,24 @@ function UI.inMenu(on)
     top.Enabled=on
     overlay.Enabled=not on
     dismiss()
-    toastEnd=0
+    messageEnd=0
+    notice.Text=""
     active,warning=nil,nil
     map.reset()
-    UI.keys={}
-    UI.stick=vec(0,0)
-    drag=nil
-    knob.Position=rel(.5,.5)
+    UI.resetTouch()
 end
 
 function UI.event(me,event,x,n)
-    if event=="catch" then UI.message("Snap Lunge","Prey caught!",1.1)
-    elseif event=="surface" then UI.message("Rise to launch","Surface near the bank first.",1.2)
-    elseif event=="charge" or event=="dive" then
-        UI.message(event=="dive" and "Diving strike" or "Charging strike","Bonus damage",.74)
-    elseif event=="evolve" then
-        UI.message(R.paths[me.path].forms[x],x==R.maxRank and "Final form  •  Your ultimate is ready!" or "Evolved  •  Health restored",2.5)
-    elseif event=="point" then UI.message("Skill point earned","Open Skills to spend your point.")
-    elseif event=="stat" then UI.message(R.skills[x].." +1","Upgrade equipped.")
-    elseif event=="lesson" and UI.hints then UI.message("Challenge complete","+"..n.." XP",1.6)
-    elseif event=="kill" and UI.hints and os.clock()>toastEnd then UI.message("Successful hunt","+"..x.." XP",1.45)
-    elseif event=="wait" then UI.message("Still in combat","Wait three seconds after combat.")
-    elseif event=="trail" then
-        local route=A.trails[me.path]
-        if x==#route.gates then
-            UI.message("Meet "..route.spirit.."!","Trail complete   •   +"..n.." XP",3.3)
-        elseif os.clock()>toastEnd then
-            UI.message(route.name.."  "..x.."/"..#route.gates,"+"..n.." XP   •   Stamina restored",1.25)
-        end
-    elseif event=="mark" then UI.message(A.marks[x].name,"Discovered   +"..n.." XP")
-    elseif event=="ambush" then UI.message("Ambush!","Bonus damage on your first hit")
+    if event=="wait" then message("Wait 3 seconds after combat.")
     elseif event=="need" then
         map.need(x)
-        UI.message(x=="food" and "Find food!" or "Find water!","Follow the arrow to the nearest source.")
-    elseif event=="water" and UI.hints then UI.message("Thirst quenched","Water restored.",1.15)
-    elseif event=="boss" then UI.message(A.guardians[x].name,"The guardian wakes. Dodge the red zones!",1.95)
-    elseif event=="phase" then UI.message("Phase two","Attacks are getting faster!",.87)
-    elseif event=="trophy" then UI.message("Trophy  •  "..A.guardians[x].name,"+"..n.." XP   •   Medallion unlocked",3.3)
-    elseif event=="closer" then UI.message("No prey nearby","Move closer to call your pack.",1.35)
-    elseif event=="reborn" then UI.message("Phoenix reborn","Health restored.")
-    elseif event=="power" and UI.hints then
-        UI.message(x==1 and R.paths[me.path].skill or R.paths[me.path].second,R.abilities[me.path][x],1.2)
-    end
+        message(x=="food" and "Low food!" or "Low water!")
+    elseif event=="point" then message("Skill point earned")
+    elseif event=="trail" and x==#A.trails[me.path].gates then message(A.trails[me.path].spirit.." unlocked")
+    elseif event=="trophy" then message("Medallion unlocked")
+    elseif event=="closer" then message("Move closer to prey.")
+    elseif event=="surface" then message("Surface near the bank.")
+    elseif event=="reborn" then message("Phoenix reborn") end
 end
 
 local alerts={impact="Get out of the red circle!",line="Dodge sideways out of the red lane!",frost="Dodge the ice!",ring="Enter the teal circle or leave the ring!",surge="Swim out of the vortex!"}
@@ -422,58 +465,15 @@ local function row(i,n,max,txt)
     local danger=(i==3 or i==4 or i==1) and n<max*.26
     rows[i][1].BackgroundColor3=rgb(danger and "FF585B" or rows[i][4])
 end
-local function actionHint(s)
-    if s.drink>0 then return "Drinking  •  "..math.floor(s.drink/.012).."%" end
-    if s.tired then return "Tired  •  Stand still to recover faster" end
-    if s.climb then return "Climbing  •  Hold forward and jump" end
-    if s.hidden then return "Hidden  •  Strike for bonus damage" end
-    if s.cover then return s.coverType=="timber" and "In cover  •  Stay still to hide" or "In cover  •  Stop sprinting to hide" end
-    if s.dive or s.charge then return "Strike now for bonus damage" end
-    if s.canDrink and s.path~=3 and (s.water<90 or not R.maskHas(s.quests,2)) then return touch and "Stand still and hold Drink" or "Stand still and hold G to drink" end
-    if s.swim and s.path<=2 then return "Swimming" end
-    if s.path==3 and s.pos.Y> -4.2 then return touch and "Leap near shore" or "Space  •  Leap from water" end
-    if s.points>0 then return touch and "Spend a point in Skills" or "B  •  Upgrade available" end
-    if map.target=="trail" and s.trail<#A.trails[s.path].gates then
-        return "Follow the rings to meet "..A.trails[s.path].spirit
-    end
-    return progress(s)
-end
-local function status(s,yaw)
+local function status(s)
     local boss=s.boss
-    toast.Visible=true
-    toast.Size=off(410,59)
-    note.Visible=true
-    notice.TextColor3=rgb(gold)
     bossBar.Parent.Visible=boss~=nil
+    notice.TextColor3=rgb(warning and "FFAB8E" or gold)
     if boss then
-        local g=A.guardians[boss.id]
         bossBar.Size=rel(boss.hp/boss.max,1)
-        if warning then toastEnd=0 end
-        if os.clock()>=toastEnd then
-            arrow.Visible=false
-            notice.Text=g.name.."  ·  "..boss.hp.." / "..boss.max
-            note.Text=warning or (boss.open and "Strike now!   •   +30% damage" or (boss.rage and "Phase two  •  Faster attacks" or "Team up  •  PvP is off in this fight"))
-            note.TextColor3=rgb(warning and "FFAB8E" or boss.open and sea or cream)
-        end
-    elseif os.clock()>=toastEnd then
-        local target,dir=map.guide(s,yaw)
-        note.TextColor3=rgb(cream)
-        local region=A.regions[A.difficulty(s.pos.X,s.pos.Z)]
-        arrow.Visible=UI.hints and target~=nil
-        if dir then arrow.Rotation=dir end
-        notice.Text=UI.hints and target or A.zone(s.pos.X,s.pos.Z).."   ·   "..region.name
-        notice.TextColor3=UI.hints and rgb(gold) or rgb(region.color)
-        note.Text=actionHint(s)
-        if not UI.hints then
-            note.Visible=false
-            toast.Size=off(410, 34)
-            if s.drink>0 then notice.Text=note.Text
-            elseif s.hidden then notice.Text=s.coverType=="submerged" and "Hidden   ·   Underwater" or "Hidden   ·   Ambush ready"
-            elseif s.dive then notice.Text="Dive ready"
-            elseif s.charge then notice.Text="Charge ready"
-            elseif s.tired then notice.Text="Exhausted" end
-        end
-    end
+        notice.Text=warning or A.guardians[boss.id].name.."  ·  "..boss.hp.." / "..boss.max
+        messageEnd=0
+    elseif os.clock()>messageEnd then notice.Text="" end
 end
 function UI.update(s,empty,fields,yaw,units)
     active=s
@@ -498,7 +498,7 @@ function UI.update(s,empty,fields,yaw,units)
     score.Text=s.boss and "Team fight" or (s.truce>0 and "PvP in "..math.ceil(s.truce).." s" or "Hunts  "..s.kills..(s.shield>0 and "  ·  Shield "..math.ceil(s.shield) or ""))
     pointsBtn.Text=(touch and "" or "B  ").."Skills"..(s.points>0 and " +"..s.points or "")
     pointsBtn.BackgroundColor3=rgb(s.points>0 and "995323" or ink)
-    local keys=s.path==3 and "Space  Rise / Leap    Q  Dive" or (s.path==4 and "Space / Q  Fly    G  Drink" or
+    local keys=s.path==3 and "Space  Rise / Leap    Q  Dive" or (s.path==4 and "Aim to fly    G  Drink" or
         (s.path==5 and "Space  Jump / Rise    Q  Dive    G  Drink" or "Space  Jump    G  Drink"))
     control.Text="WASD  Move    Shift  Sprint    F  Attack    Alt  Cursor    "..keys
     if s.rank>=3 then
@@ -520,7 +520,8 @@ function UI.update(s,empty,fields,yaw,units)
         mission.Text="Next goal  •  "..progress(s)
     end
     high.Text=s.path==3 and (s.jump>0 and math.ceil(s.jump).." s" or "Up") or (fly and (s.path~=5 or s.diving) and "Up" or "Jump")
-    low.Visible=fly
+    high.Visible=s.path~=4
+    low.Visible=s.path==3 or s.path==5
     magic.Visible=s.rank>=3
     magic.Text=s.cooldown>0 and math.ceil(s.cooldown).." s" or "Skill I"
     extra.Visible=boss
@@ -529,70 +530,25 @@ function UI.update(s,empty,fields,yaw,units)
     respawn.Visible=s.respawn>0
     if respawn.Visible then
         returned.Text="Respawn in "..math.ceil(s.respawn).." s"
+        UI.resetTouch()
         cause.Text=(s.cause or "").."   •   Return as "..path.forms[s.rank]
         dismiss()
     end
-    status(s,yaw)
+    status(s)
 end
-local waypoint=layer(overlay,"Objective",rel(.5,.5),off(22,22),gold,5,.05,middle)
-waypoint.Rotation=45
-waypoint.Visible=false
-outline(waypoint,ink,.02,2)
-local icon=label(waypoint,"!",0,0,22,22,17,ink,heavy)
-icon.Rotation=-45
-local distance=label(overlay,"",0,0,194,21,14,cream,heavy)
-distance.AnchorPoint=middle
-distance.Visible=false
-distance.TextStrokeColor3=rgb("091523")
-distance.TextStrokeTransparency=.1
 function UI.navigation(s,yaw,position)
-    info.Visible=not UI.modal() and s.respawn<=0
-    if info.Visible then map.track(position,yaw) end
-    local p=map.current
-    local show=p~=nil and not UI.modal() and not s.boss and s.respawn<=0
-    waypoint.Visible=show
-    distance.Visible=show
-    if not show then return end
-    local camera=workspace.CurrentCamera
-    local size=overlay.AbsoluteSize
-    if size.X<230 or size.Y<148 then return end
-    local y=p.depth or p.y or math.max(0,A.ground(p.x,p.z))
-    if p==A.marks[4] then y=13 end
-    local screen,visible=camera:WorldToScreenPoint(Vector3.new(p.x,y+3.7,p.z))
-    local x,h=screen.X,screen.Y
-    local margin=math.min(101,size.X*.29)
-    local ceiling=math.min(94,size.Y*.25)
-    local bottom=size.Y-math.min(UI.hints and 119 or 62,size.Y*.3)
-    local outside = not visible or x<margin or x>size.X-margin or h<ceiling or h>bottom
-    if not outside and math.abs(x-size.X*.5)<55 then
-        h=math.min(h,math.max(ceiling,size.Y*.5-70))
-    end
-    if outside then
-        local angle=math.atan2(p.x-s.pos.X,s.pos.Z-p.z)+yaw
-        if screen.Z<=0 then
-            x=size.X*(.5+.46*math.sin(angle))
-            h=bottom
-        end
-        x=math.clamp(x,margin,size.X-margin)
-        h=math.clamp(h,ceiling,bottom)
-        local tilt=math.deg(math.atan2(screen.X-x,h-screen.Y))
-        icon.Rotation=(screen.Z<=0 and math.deg(angle) or tilt)-45
-        icon.Text="▲"
-    else
-        icon.Text="!"
-        icon.Rotation=-45
-    end
-    if x<275*hudScale.Scale+52 then
-        h=math.max(h,math.min(175*hudScale.Scale+18,bottom))
-    elseif x>size.X-203*infoScale.Scale-52 then
-        h=math.max(h,math.min(234*infoScale.Scale+21,bottom))
-    end
-    waypoint.Position=off(x,h)
-    distance.Position=off(x,h+25)
-    distance.Text=map.guide(s,yaw) or ""
+    local clear=not UI.modal() and s.respawn<=0
+    info.Visible=clear
+    hud.Visible=clear
+    actions.Visible=clear and UI.hints and not touch
+    pad.Visible=clear and UI.touch
+    touchPad.Visible=pad.Visible
+    if clear then map.track(position,yaw) end
 end
 function UI.frame(t)
     UI.resize()
+    local times=bag.frame(t,active)
+    if times then timers.Text=times end
     if top.Enabled then for _,turn in portraits do turn(t) end end
 end
 return UI

@@ -8,6 +8,11 @@ local forms=Store:WaitForChild("Fauna")
 local vec,cf,rot,rgb=Vector3.new,CFrame.new,CFrame.Angles,Color3.fromHex
 local pi=math.pi
 local View={}
+local C=require(Store:WaitForChild("Catalog"))
+local skin,trail
+function View.style(coat,ribbon)
+    skin,trail=coat,ribbon
+end
 local container=Instance.new("Folder")
 container.Name="Wildlife"
 container.Parent=workspace
@@ -48,9 +53,79 @@ local function model(path,rank)
     return forms:WaitForChild("Form"..path.."_"..rank):Clone()
 end
 
--- A portrait is a real 3D miniature of the playable form.
-function View.portrait(viewport,path,rank)
+-- The first chamfered block on each animal is its torso. Place the
+-- markings on its top and two side strips, away from the beveled edges.
+local function dress(m,key)
+    local item=C.items[key]
+    if not item then return end
+    m:SetAttribute("LocalSkin",key)
+    local light,dark=rgb(item.color),rgb(item.shade)
+    local torso
+    for _,p in m:GetDescendants() do
+        if not p:IsA("BasePart") or p.Transparency==1 then continue end
+        if p.Parent==m and p:IsA("Part") and (not torso or p.Size.Z>torso.Size.Z) and
+            math.abs(p.Position.X)<.01 and p.Size.Y>.65 and p.Size.Z>1 then torso=p end
+        local c=p.Color
+        local lum=c.R*.3+c.G*.55+c.B*.15
+        if p.Size.Magnitude<.38 or p.Material==Enum.Material.Neon or lum<.14 then continue end
+        p.Color=dark:Lerp(light,math.clamp(lum*1.23,.16,1))
+        if not item.pattern then
+            p.Material=Enum.Material.Metal
+            p.Reflectance=.14
+        end
+    end
+    if not item.pattern or not torso then return end
+    local strip=item.pattern=="stripe"
+    local function mark(frame,size)
+        local p=E.part("Marking",size,dark,Enum.Material.SmoothPlastic,m)
+        p.CFrame=frame
+        if not strip then p.Shape=Enum.PartType.Ball end
+    end
+    local w,h,d=torso.Size.X,torso.Size.Y,torso.Size.Z
+    local half=w/2
+    for _,p in m:GetChildren() do
+        if p:IsA("Part") and math.abs(p.Position.Y-torso.Position.Y)<.01 and math.abs(p.Size.Y-h)<.01 then
+            half=math.max(half,math.abs(p.Position.X)+p.Size.X/2)
+        end
+    end
+    for j=-1,1 do
+        local z=d*.19*j
+        mark(torso.CFrame*cf(0,h*.5,z),vec(strip and half*1.8 or w*.39,.035,d*.09))
+        for _,side in {-1,1} do
+            local dy=strip and h*.16 or (j==0 and -.07 or .18)*h
+            mark(torso.CFrame*cf(half*side,dy,z)*rot(strip and .16*j or 0,0,0),
+                vec(.036,h*(strip and .6 or .22),d*.097))
+        end
+    end
+end
+local function ribbon(m,key,path,rank)
+    local item=C.items[key]
+    if not item then return end
+    local effect=Instance.new("Trail")
+    effect.Name="LocalTrail"
+    local scale=R.size(rank)
+    for _,sign in {-1,1} do
+        local a=Instance.new("Attachment")
+        a.Position=vec(.43*sign,R.feet(path) and .99 or 0,1.1)*scale
+        a.Parent=m.PrimaryPart
+        effect[sign==-1 and "Attachment0" or "Attachment1"]=a
+    end
+    effect.Color=ColorSequence.new(rgb(item.color),rgb(item.shade))
+    effect.Transparency=NumberSequence.new(.09,1)
+    effect.WidthScale=NumberSequence.new(1,.04)
+    effect.FaceCamera=true
+    effect.LightEmission=.73
+    effect.Lifetime=.54
+    effect.MinLength=.06
+    effect.Enabled=false
+    effect.Parent=m.PrimaryPart
+    return effect
+end
+
+-- Portraits get a separate clone, never the live animal or the template.
+function View.portrait(viewport,path,rank,key)
     local m=model(path,rank)
+    if key then dress(m,key) end
     m.Parent=viewport
     local camera=Instance.new("Camera")
     camera.FieldOfView=30
@@ -84,7 +159,23 @@ local function itemModel(s)
     local origin=dot(0,0,0,.1,.1,.1,c)
     origin.Transparency=1
     m.PrimaryPart=origin
-    if s.kind=="fruit" then
+    if s.kind=="token" then
+        local disk=dot(0,0,0,.28,1.52,1.52,"FFCB61")
+        disk.Shape=Enum.PartType.Cylinder
+        disk.CFrame*=rot(0,pi/2,0)
+        local face=dot(0,0,0,.32,1.25,1.25,"126B76")
+        face.Shape=Enum.PartType.Cylinder
+        face.CFrame=disk.CFrame
+        dot(0,-.2,0,.74,.16,.36,c)
+        for j=-1,1 do dot(j*.27,.05,0,.19,j==0 and .64 or .45,.37,c).CFrame*=rot(0,0,-j*.32) end
+    elseif R.food[s.kind].loot then
+        dot(0,-.12,0,1.06,1.16,1.06,c,true)
+        dot(0,.49,0,.45,.54,.45,c)
+        dot(0,.65,0,.62,.16,.62,"FFE7A3")
+        dot(0,.84,0,.39,.23,.39,"B5683B").Material=Enum.Material.Wood
+        dot(0,-.47,0,.82,.11,.82,"FFF3AC")
+        dot(-.25,.04,-.39,.16,.31,.16,"FAFFFF",true)
+    elseif s.kind=="fruit" then
         for j=-1,1 do dot(j*.49,math.abs(j)*-.24,0,.91,.91,.91,c,true) end
         dot(.28,.52,0,.89,.34,.4,"87EE56").CFrame*=rot(0,0,.44)
     elseif s.kind=="spark" or s.kind=="rune" or s.kind=="crown" then
@@ -111,12 +202,15 @@ function View.effect(me,event,a,b)
         if target then
             local c=event=="dive" and "8CE8FF" or event=="catch" and "94FFB1" or "FFD76B"
             E.burst(target.pos+vec(0,1,0),c,5,10)
-            E.text(target.pos+vec(0,5,0),event=="dive" and "DIVE!" or event=="catch" and "SNAP!" or "CHARGE!",c)
         end
     elseif event=="hit" then
         local target=creatures[a]
         if target then E.text(target.pos+vec(0,target.s.guard and 7 or 3,0),"−"..b,"FFD5A4") end
         E.sound("action_jump_land.mp3",1.32)
+    elseif event=="loot" then
+        local s=A.items[b]
+        E.burst(vec(s.x,s.y,s.z),R.food[a].color,4,12)
+        E.sound("volume_slider.ogg",1.85)
     elseif event=="spark" then
         local s=A.items[b]
         E.text(vec(s.x,s.y+1.8,s.z),"+"..a.." XP",R.food[s.kind].color)
@@ -177,6 +271,11 @@ local function make(s,me)
     local m=s.guard and guardians["Guard"..s.guard]:Clone() or model(s.path,s.rank)
     m.Parent=container
     local u={m=m,parts={},s=s,pos=s.pos,dir=s.dir,t=0}
+    if s.id==me.id then
+        u.coat,u.ribbonKey=skin,trail
+        dress(m,skin)
+        u.ribbon=ribbon(m,trail,s.path,s.rank)
+    end
     if s.spirit then u.spirit=E.spirit(s.path) end
     for _,g in m:GetChildren() do
         if g:IsA("Model") then
@@ -219,7 +318,7 @@ function View.sync(me,units,empty,fields)
     local now=os.clock()
     for _,s in units do
         local u=creatures[s.id]
-        if u and (u.s.rank~=s.rank or u.s.path~=s.path or u.s.medals~=s.medals or u.s.spirit~=s.spirit) then
+        if u and ((s.id==me.id and (u.coat~=skin or u.ribbonKey~=trail)) or u.s.rank~=s.rank or u.s.path~=s.path or u.s.medals~=s.medals or u.s.spirit~=s.spirit) then
             remove(u)
             u=nil
         end
@@ -270,7 +369,7 @@ local function animate(u,dt,t,own,dist,look)
     local bounce=airborne and .18*breath or .11*math.abs(sway)+.027*breath
     local lunge=u.swing and math.sin(math.clamp((t-u.swing)/.31,0,1)*pi) or 0
     local pos=u.pos+vec(0,bounce+.05,0)+u.dir*lunge*1.03
-    local pivot=CFrame.lookAt(pos,pos+u.dir)*rot((s.flight and -.59 or 0)-.15*lunge+(s.climb and .68 or 0),0,.025*sway)
+    local pivot=CFrame.lookAt(pos,pos+u.dir)*rot(math.asin(math.clamp(s.flight or 0,-1,1))-.15*lunge+(s.climb and .68 or 0),0,.025*sway)
     if u.crown then
         u.crown:PivotTo(cf(pos+vec(0,(R.feet(s.path) and 3.9 or 2.24)*R.size(s.rank)+breath*.16,0))*rot(0,t,0))
     end
@@ -283,7 +382,7 @@ local function animate(u,dt,t,own,dist,look)
     end
     if s.drink then pivot*=rot(-.24,0,0) end
     if s.guard and s.guard==2 then pivot+=vec(0,1+breath*.43,0) end
-    if (s.rush or s.lunging or s.flight) and t-(u.trail or 0)>.1 then E.burst(pos,s.rush and "FF7122" or "76EDFF",2.4,3) u.trail=t end
+    if (s.rush or s.lunging or (s.flight or 0)<-.35) and t-(u.trail or 0)>.1 then E.burst(pos,s.rush and "FF7122" or "76EDFF",2.4,3) u.trail=t end
     if s.swim and s.pos.Y> -4 and s.moving and t-(u.ripple or 0)>.32 then
         E.pulse(vec(pos.X,.13,pos.Z),"AAFEFF",2.6)
         u.ripple=t
@@ -353,7 +452,7 @@ local function nearItems(me,t)
     for i,s in A.items do
         local dx,dz=s.x-origin.X,s.z-origin.Z
         local d=dx*dx+dz*dz
-        local valid=s.kind=="spark" or s.kind=="rune" or s.kind=="crown" and me.path~=4 or R.edible(me.path,s.kind)
+        local valid=R.food[s.kind].loot or s.kind=="spark" or s.kind=="rune" or s.kind=="crown" and me.path~=4 or R.edible(me.path,s.kind)
         if valid and not missing[i] and d<97^2 then
             local obj=sparks[i]
             if not obj then obj=itemModel(s) sparks[i]=obj end
@@ -390,6 +489,13 @@ function View.frame(me,dt,t,offset,yaw)
     local eye=offset.Magnitude<=3.1
     local behind=not eye and frameCamera(focus,offset) or vec()
     local close=eye or behind.Magnitude<scale*2.9
+    if player.ribbon then
+        local show=not close and not me.hidden and me.respawn<=0
+        if player.ribbon.Enabled~=show then
+            player.ribbon.Enabled=show
+            if not show then player.ribbon:Clear() end
+        end
+    end
     if player.close~=close then
         player.close=close
         for _,p in player.m:GetDescendants() do

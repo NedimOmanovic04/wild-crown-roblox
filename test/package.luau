@@ -4,7 +4,7 @@ local fs=require("@lune/fs")
 local args=require("@lune/process").args
 local A=require("../src/Atlas")
 local R=require("../src/Rules")
-local game=rb.deserializePlace(fs.readFile(args[1] or "WildCrown-v4.rbxl"))
+local game=rb.deserializePlace(fs.readFile(args[1] or "WildCrown-v5.rbxl"))
 local store=game:GetService("ReplicatedStorage")
 local ws=game:GetService("Workspace")
 local server=game:GetService("ServerScriptService")
@@ -17,7 +17,7 @@ for _,item in game:GetDescendants() do
         scripts+=1
     end
 end
-assert(scripts==12 and not store:FindFirstChild("Check") and store.Wild:IsA("RemoteEvent"))
+assert(scripts==17 and not store:FindFirstChild("Check") and store.Wild:IsA("RemoteEvent"))
 assert(server.Valley:IsA("Script"))
 assert(#store.Fauna:GetChildren()==40 and #store.Guardians:GetChildren()==3)
 for i,path in R.paths do

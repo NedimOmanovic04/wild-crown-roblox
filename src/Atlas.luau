@@ -548,4 +548,36 @@ for i=#A.shrubs,1,-1 do
         end
     end
 end
+-- Roll the rare spawns after all other geometry so the old routes stay fixed.
+-- Separate drops in each band and leave some on the lake beds for swimmers.
+local treasures={}
+local function treasure(band,kind,wet,deep)
+    local region=A.regions[band]
+    for _=1,3000 do
+        local x=region.x+random(-region.w*.5+25,region.w*.5-25)
+        local z=region.z+random(-region.h*.5+25,region.h*.5-25)
+        if A.difficulty(x,z)~=band then continue end
+        local floor=A.ground(x,z)
+        if wet and floor>(deep and -25 or -5) or not wet and floor<2 then continue end
+        if not free(x,z,3) then continue end
+        local distant=true
+        for _,s in treasures do
+            if distance(s.x,s.z,x,z)<39 then distant=false break end
+        end
+        if not distant then continue end
+        pickup(x,z,kind,wet and (deep and floor*.67 or -2.4) or floor+1.65)
+        table.insert(treasures,A.items[#A.items])
+        return
+    end
+    error("Missing reward site in "..region.name)
+end
+for band,total in {6,20,34} do
+    for i=1,total do treasure(band,"token",i%3==0,band==3 and i%6==0) end
+    for i=1,(band==3 and 2 or 1) do
+        for j,key in {"regen","wisdom","fury"} do
+            local wet=(j+band+i)%3==0
+            treasure(band,key,wet,wet and band==3 and i==2)
+        end
+    end
+end
 return A

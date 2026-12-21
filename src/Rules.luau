@@ -27,6 +27,10 @@ local R={
         krill={name="Krill",xp=9,color="FF8B77",food=38},
         crown={name="Jumper's Crown",xp=95,color="FFDD69"},
         rune={name="Wild Rune",xp=42,color="E396FF"},
+        token={name="Crown Token",loot=true,color="5DF9DB"},
+        regen={name="Lifebloom",loot=true,color="78EDAA"},
+        wisdom={name="Insight",loot=true,color="76C7FF"},
+        fury={name="Fury",loot=true,color="FF8368"},
     },
     skills={"Health","Power","Speed","Stamina"},
 }
@@ -34,7 +38,7 @@ local lessons={"Find food","Drink at the riverbank","Hunt your first animal","Di
 function R.quest(s)
     for i,title in lessons do
         if not R.maskHas(s.quests,i) and (i~=6 or R.feet(s.path)) then
-            return i==2 and s.path==3 and "Dive 5 studs down" or title,i
+            return i==2 and s.path==3 and "Swim below the surface" or title,i
         end
     end
     return "Defeat a guardian for a trophy",7
@@ -49,6 +53,9 @@ function R.predator(path,rank)
     if path==2 then return false end
     if path==1 or path==3 then return rank>=2 end
     return rank>=3
+end
+function R.boost(a,k,t)
+    return a.boosts and (a.boosts[k] or 0)>t
 end
 function R.health(a)
     if a.guard then return a.life end

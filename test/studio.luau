@@ -9,6 +9,16 @@ store.Interface.Source=string.gsub(store.Interface.Source,"local size=workspace%
     'local size=Store:GetAttribute("TestViewport") or workspace.CurrentCamera.ViewportSize')
 store.Interface.Source=string.gsub(store.Interface.Source,"local size=overlay%.AbsoluteSize",
     'local size=Store:GetAttribute("TestViewport") or overlay.AbsoluteSize')
+store.Backpack.Source=string.gsub(store.Backpack.Source,"    return bag\nend",[[    bag.selectTab=selectTab
+    bag.selectKey=function(k) key=k draw() end
+    return bag
+end]])
+store.Interface.Source=string.gsub(store.Interface.Source,"return UI%s*$",[[
+UI.testBag=bag
+UI.testSwipe={start=beginLook,stick=beginStick,move=moveFinger,up=liftFinger,press=pressButton}
+UI.testMode=function(on) touch=on UI.touch=on lastSize=nil end
+return UI
+]])
 local client=game:GetService("StarterPlayer").StarterPlayerScripts.Play
 local server=game:GetService("ServerScriptService").Valley
 assert(#store.Fauna:GetChildren()==40 and #store.Guardians:GetChildren()==3)
@@ -124,13 +134,79 @@ local ok,err=pcall(function()
         UI.toggleHints()
         local mini=gui.Hunt.Options.Minimap
         expect(function() return mini.Visible and mini.Parent.Visible and mini.Nearby.Waypoint.Visible end,"live minimap "..i)
+        assert(not gui.Hunt:FindFirstChild("Compass") and not gui.Hunt:FindFirstChild("Objective"))
         if i==1 then
+            local bag=UI.testBag
+            local wallet=gui.Hunt.Status.Bag.Wallet
+            expect(function() return wallet.Text=="200 tokens" end,"Studio balance")
+            tap(K.I)
+            task.wait(.25)
+            local panel=gui.Hunt.Inventory.Panel
+            assert(bag.visible() and UI.modal() and not mini.Parent.Visible)
+            local function itemTest(op,k,fn)
+                task.wait(.65)
+                send(op,k)
+                expect(fn,op.." "..k)
+            end
+            itemTest("buy","regen",function() return wallet.Text=="188 tokens" end)
+            itemTest("use","wisdom",function() return panel.Item2:FindFirstChild("Swatch") and
+                panel:FindFirstChildWhichIsA("TextLabel") and panel.Balance.Text=="188 tokens" and
+                (function()
+                    for _,o in gui.Hunt.Status:GetChildren() do
+                        if o:IsA("TextLabel") and o.Text:find("XP %d+s") then return true end
+                    end
+                end)() end)
+            for j=1,4 do
+                bag.selectTab(j)
+                layouts(gui.Hunt,panel)
+            end
+            bag.selectKey("sunset")
+            checkText(gui.Hunt)
+            itemTest("buy","tide",function() return wallet.Text=="128 tokens" end)
+            itemTest("equip","tide",function()
+                for _,obj in workspace.Wildlife:GetChildren() do
+                    if obj:GetAttribute("LocalSkin")=="tide" then return obj:FindFirstChild("Marking") end
+                end
+            end)
+            itemTest("buy","aurora",function() return wallet.Text=="78 tokens" end)
+            itemTest("equip","aurora",function() return workspace.Wildlife:FindFirstChild("LocalTrail",true) end)
+            tap(K.I)
+            expect(function() return not UI.modal() and mini.Parent.Visible end,"inventory close")
+            UI.testMode(true)
             for _,size in {{1366,768},{390,844},{810,400},{844,390},{1024,560}} do
                 resize(size[1],size[2])
                 local width=gui.Hunt.Status.AbsoluteSize.X+mini.AbsoluteSize.X+24
                 assert(width<size[1] and mini.AbsoluteSize.Y<size[2]/3,"overlapping HUD")
                 checkText(gui.Hunt)
             end
+            local input=UI.testSwipe
+            local pad=gui.Hunt.Movement
+            local function finger(x,y)
+                return {UserInputType=Enum.UserInputType.Touch,Position=Vector3.new(x,y,0)}
+            end
+            local function fire()
+                local mid=pad.AbsolutePosition+pad.AbsoluteSize/2
+                local stick=finger(mid.X,mid.Y-pad.AbsoluteSize.Y*.35)
+                local right=finger(math.max(650,gui.Hunt.AbsoluteSize.X*.72),150)
+                local attack=finger(right.Position.X+10,285)
+                input.stick(stick)
+                input.start(right,false)
+                input.press("attack",attack)
+                input.start(attack,false)
+                local oldYaw=yaw
+                right.Position+=Vector3.new(-65,2,0)
+                input.move(right)
+                assert(UI.keys.attack and UI.stick.Y<-.93 and yaw>oldYaw+.3,"independent touches")
+                input.up(attack)
+                assert(not UI.keys.attack and UI.stick.Y<-.93)
+                input.up(stick)
+                input.up(right)
+                assert(UI.stick.Magnitude==0)
+                yaw,angle=oldYaw,.28
+            end
+            fire()
+            print("[DK2] Passed multi-touch joystick + aim + hit")
+            UI.testMode(false)
             resize(1366,768)
             tap(K.P)
             assert(UI.confirming() and gui.Hunt.Confirm.Visible and UI.modal())
@@ -180,6 +256,21 @@ local ok,err=pcall(function()
             expect(function() return not cursor and me.pos.Z<prev.Z-1.5 and math.abs(yaw)<.02 end,"W and look after cursor release")
             down[K.W]=nil
         end
+        if i==4 then
+            local y=me.pos.Y
+            UI.testMode(true)
+            task.wait(.23)
+            assert(gui.Hunt.Touch.Visible and not gui.Hunt.Touch.jump.Visible and not gui.Hunt.Touch.down.Visible)
+            UI.look(0,-172)
+            down[K.W]=true
+            expect(function() return me.pos.Y>y+5 end,"look up to fly")
+            local peak=me.pos.Y
+            UI.look(0,344)
+            expect(function() return me.pos.Y<peak-3 end,"look down to fly")
+            UI.look(0,-172)
+            down[K.W]=nil
+            UI.testMode(false)
+        end
         tap(K.M)
         task.wait(.42)
         assert(not gui.Hunt.Options.Visible,"minimap should yield to atlas")
@@ -192,7 +283,7 @@ local ok,err=pcall(function()
                 (terrain.You.AbsolutePosition-terrain.Waypoint.AbsolutePosition).Magnitude>25,"overlapping pins")
         end
         tap(K.M)
-        expect(function() return not gui.Hunt.Atlas.Visible and mini.Parent.Visible and gui.Hunt.Objective.Visible end,"quest pointer "..i)
+        expect(function() return not gui.Hunt.Atlas.Visible and mini.Parent.Visible and mini.Nearby.Waypoint.Visible end,"minimap restored "..i)
         check:FireServer("spirit")
         expect(function() return workspace.Echoes:FindFirstChild(A.trails[i].spirit) end,"spirit "..i)
         task.wait(.35)
@@ -220,6 +311,15 @@ local ok,err=pcall(function()
                     if obj:IsA("TextLabel") and obj.Text=="Rival" then return true end
                 end
             end,"replicated rival")
+            local count=0
+            for _,obj in workspace.Wildlife:GetChildren() do
+                if obj:GetAttribute("LocalSkin") then
+                    assert(obj:FindFirstChild("LocalTrail",true))
+                    count+=1
+                else assert(not obj:FindFirstChild("LocalTrail",true)) end
+            end
+            assert(count==1,"Private cosmetics")
+            print("[DK2] Passed private cosmetics after evolution and path change")
             local old=me.kills
             held=true
             expect(function() return me.kills>old end,"PvP knockout")

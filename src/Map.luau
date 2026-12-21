@@ -271,7 +271,7 @@ return function(parent,layer,button,label,scale,outline)
                 if nest then return {x=nest.x,z=nest.z,name="Hunting grounds"} end
             elseif n==5 then
                 local cover=s.path==3 and closest(s.pos,A.cover,true) or closest(s.pos,A.shrubs)
-                if cover then return {x=cover.x,z=cover.z,y=cover.y,name=s.path==3 and "Hide · Timber" or "Hide · Bush"} end
+                if cover then return {x=cover.x,z=cover.z,y=cover.y,name=s.path==3 and "Sunken log" or "Thicket"} end
             elseif n==6 then return crown
             elseif n==7 then return A.guardians[s.path==3 and 3 or (s.path==4 and 2 or 1)]
             elseif n==2 and s.path==3 then
@@ -395,7 +395,7 @@ return function(parent,layer,button,label,scale,outline)
         if y and dist<26 and math.abs(y-s.pos.Y)>3.4 then
             return desc..(y<s.pos.Y and "   ↓ Down" or "   ↑ Up"),dir
         end
-        return desc.."   "..dist.." studs",dir
+        return desc.."  ·  "..dist,dir
     end
     return u
 end

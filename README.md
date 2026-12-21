@@ -1,10 +1,16 @@
-# Wild Crown · Wildlands (v4)
+# Wild Crown · Wildlands (v5)
 
-Otvori **WildCrown-v4.rbxl** u Roblox Studiju i pokreni igru tipkom **F5** ili dugmetom **Play**. Ako vidiš samo pejzaž, u načinu si uređivanja. **Shift + F5** zaustavlja partiju. Za igranje ti je dovoljan ovaj fajl i Roblox Studio.
+Otvori **WildCrown-v5.rbxl** u Roblox Studiju i pokreni igru tipkom **F5** ili dugmetom **Play**. Ako vidiš samo pejzaž, u načinu si uređivanja. **Shift + F5** zaustavlja partiju. Za igranje ti je dovoljan ovaj fajl i Roblox Studio.
 
 Svaka verzija ima svoju Git granu. [demo-v1](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/demo-v1) sadrži prvu igru Divlja Kruna, [main](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/main) čuva Wild Crown v2, [v3-wildlands](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v3-wildlands) sadrži prvu verziju Wildlandsa, a [v4-minimap](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v4-minimap) dodaje mini-kartu, prečicu za promjenu puta i nove kontrole pogleda.
 
-## Brze kontrole u v4
+[v5-inventory](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v5-inventory) donosi inventar, kupovine, skinove, tragove i let u smjeru pogleda. Ekran tokom kretanja više nema centralni panel ni oznaku udaljenosti.
+
+## Brze kontrole u v5
+
+- **I** otvara i zatvara inventar. Na telefonu dodirni **Inventory** ispod statusa. U Studiju za probu imaš **200 tokena i po jedan od svakog eliksira**. Sve kupovine u Studiju troše samo probne tokene. Poslije novog pokretanja testa saldo se vraća.
+- Na telefonu koristi **lijevi joystick**, a desnim prstom povlači po slobodnom dijelu ekrana za pogled. Drži **Attack** za uzastopne napade ili **Sprint** za ubrzanje. **Drink** se prikazuje uz vodu, a **Skill I** i **Skill II** kad ih otključaš.
+- Kao ptica drži **W** ili pomakni joystick naprijed i usmjeri pogled prema nebu ili tlu. Kad pustiš smjer lebdiš. Bočno kretanje ostaje vodoravno.
 
 - **P** otvara promjenu puta. Pritisni **Enter** za povratak na izbor životinje ili ponovo **P** da nastaviš trenutnu partiju. Nakon borbe sačekaj tri sekunde. Promjenom krećeš od prvog stadija, a bodovi i nadogradnje za svaki put ostaju tokom iste sesije.
 - **M** otvara i zatvara veliku kartu. Možeš i kliknuti mini-kartu gore desno nakon što pritisneš **Alt**, ili je dodirnuti na telefonu. Sjever je gore. Tirkizna strelica prati tvoj pogled, a žuta oznaka pokazuje odabrani cilj. Za udaljeni cilj strelica se pojavi na rubu mini-karte.
@@ -13,6 +19,28 @@ Svaka verzija ima svoju Git granu. [demo-v1](https://github.com/NedimOmanovic04/
 ![Miš i završni oblici Hellwolf, Elder Mammoth, Leviathan i Phoenix](WildCrown.png)
 
 Prikaz i scena iz Blendera prikazuju četiri puta iz verzije v2. Peti put **Wetlands** možeš vidjeti u Studiju. Dekorativne platforme, rasvjeta i raspored likova pripadaju zasebnoj sceni `Showcase.blend`. Otvori je u Blenderu ako želiš razgledati modele. Promjena te scene ne mijenja igru.
+
+## Inventar i prodavnica
+
+Potraži tirkizne novčiće sa zlatnim rubom i bočice u boji. Pređi preko predmeta da ga pokupiš. Na mapi je **60 novčića** po pet tokena i **12 bočica**, po četiri od svake vrste. Novčić se ponovo pojavljuje nakon 105 sekundi, bočica nakon četiri minute. Svi igrači dijele ista nalazišta.
+
+| Elixir | Cijena u tokenima | Učinak nakon pritiska na Use elixir |
+| --- | ---: | --- |
+| Lifebloom | 12 | Svake sekunde vraća 5% maksimalnog zdravlja tokom 10 s |
+| Insight | 18 | Udvostručuje XP tokom 90 s |
+| Fury | 15 | Povećava štetu napada i moći za 35% tokom 20 s |
+
+Isti učinak se ne može ponovo aktivirati dok traje. Različiti mogu trajati istovremeno. Ispod inventara vidiš preostale sekunde. Vrijeme teče i kad izađeš iz igre.
+
+- U **Skins** pregledaj Moon Silver, Royal Gold, Tidal Stripes i Sun Spots na trenutnoj životinji. U **Trails** izaberi Frost, Aurora, Wildfire ili Starlight. Nakon otključavanja pritisni **Equip** ili **Unequip**. Možeš imati jedan skin i jedan trag u isto vrijeme. Vidiš ih samo ti.
+- **Store** sadrži pakete od 30, 100 i 250 tokena. **Sunset Set** za 90 tokena otključava Royal Gold i Wildfire, koji pojedinačno koštaju ukupno 125. Ako već imaš jedan predmet, plaćaš samo cijenu preostalog.
+- U objavljenoj igri počinješ s nula tokena. Kupovina za tokene ne otvara naplatu u Robuxima. Kada je Roblox proizvod dostupan, posebno dugme prikazuje njegovu cijenu u Robuxima. Za kupovinu je potrebna potvrda u Robloxu.
+
+### Povezivanje Roblox proizvoda
+
+Server pronalazi [Developer Products](https://create.roblox.com/docs/production/monetization/developer-products) u istoj igri prema tačnom nazivu iz `src/Catalog.luau`. Naziv počinje s `Wild Crown - ` i nastavlja se imenom predmeta, npr. `Wild Crown - Lifebloom` ili `Wild Crown - Token Pouch`. Ako naziv nije jedinstven, u `C.productIds` može se upisati stvarni Product ID. Ne kreiraj drugi proizvod istog imena. U igri bez direktnog proizvoda dugme **Get tokens** vodi do paketa. Bez dostupnog paketa nema naplate.
+
+Roblox daje cijenu za konkretnog igrača. Server putem `ProcessReceipt` upisuje ID potvrde i nagradu u istoj `UpdateAsync` operaciji. Klijent ne dodjeljuje plaćene predmete. Ponovna isporuka iste potvrde ne dodaje ništa. Ako je za već otključani skin ili trag stigla druga, zasebno plaćena potvrda, igrač dobija njegovu vrijednost u tokenima. Dugmad u lokalnom testu ne pozivaju naplatu. Testovi koriste simulirane podatke o kupovinama.
 
 ## Prva partija
 
@@ -36,10 +64,11 @@ Za močvarni put na početnom meniju pritisni **5**. Kao žaba kreni ravno prema
 | Lijevi Shift | Sprint dok imaš energije |
 | F ili lijevi klik | Napad izbliza, drži za ponavljanje |
 | Space na kopnu | Skok. Za penjanje drži smjer prema ivici i drži Space. |
-| Space u vodi ili zraku | Uspon. Kao riba blizu površine usmjeri se prema plijenu i pritisni Space za iskok. Drži F za napad. |
-| Lijevi Ctrl ili Q | Zaron ili spuštanje u letu |
+| Space u vodi | Uspon. Kao riba blizu površine usmjeri se prema plijenu i pritisni Space za iskok. Drži F za napad. |
+| Lijevi Ctrl ili Q | Zaron u vodi |
 | G | Miruj na obali ili u plićaku i drži tipku 1,2 sekunde. Ptice prvo trebaju sletjeti nisko. Ribe se hidriraju u vodi. |
 | M ili klik na mini-kartu | Velika karta, obruči, hrana, voda, znamenitosti i čuvari |
+| I ili Inventory | Inventar i prodavnica |
 | B | Nadogradnje, opis moći i sljedeći cilj |
 | 1 do 5 | Na početku biraš put. U igri pomoću tipki 1 do 4 raspoređuješ bodove za Health, Power, Speed i Stamina. |
 | E i R | Posebne moći od trećeg i osmog stadija |
@@ -49,7 +78,7 @@ Za močvarni put na početnom meniju pritisni **5**. Kao žaba kreni ravno prema
 
 Na karti od 1.920 × 1.600 jedinica tri boje označavaju težinu. **Easy** je zelena početna zona sa stadijima 1 i 2. **Hard** je oker pojas sa stadijima 3 do 5. Na crvenom rubu **Extreme** pojavljuju se životinje stadija 6 do 8. To su mjesta pojavljivanja. Životinje u potjeri mogu preći granicu. Čuvari imaju posebne arene.
 
-Pritisni **M** i potraži tirkiznu strelicu **YOU**. Njen vrh pokazuje smjer pogleda. **3×** približava okolinu, a **1×** vraća cijelu kartu. Zlatna oznaka **!** pokazuje odabrani cilj. Kad izađeš iz karte, oznaka prikazuje ime i udaljenost. Strelica na rubu ekrana usmjerava te kad cilj nije u kadru.
+Pritisni **M** i potraži tirkiznu strelicu **YOU**. Njen vrh pokazuje smjer pogleda. **3×** približava okolinu, a **1×** vraća cijelu kartu. Zlatna oznaka **!** pokazuje odabrani cilj. Kad izađeš iz karte, cilj ostaje na mini-karti.
 
 - **Quest** prati sljedeći zadatak. Cilj se mijenja kad završiš zadatak.
 - **Food** i **Water** vode do dostupne hrane ili obale. **Discovery** bira još neotkrivenu lokaciju.
@@ -66,9 +95,9 @@ Sprint troši mnogo više energije od hodanja. Ako se umoriš, zastani da se br�
 
 Plijen bježi od opasnih predatora i većih riba. Biljojedi mogu prići bez izazivanja bijega, ali ih životinja može napasti ako je udare. Kad se iznad protivnika pojavi **STRIKE**, izmakni se bočno ili mu prođi iza leđa. Protiv životinje jedan stadij iznad tebe običan udarac nanosi oko 71% osnovne štete, dok njen udarac dobija bonus od 14,5%.
 
-Za **Charge** sprintaj najmanje osam jedinica prema meti pa udari. Kao ptica se spusti najmanje šest jedinica pomoću **Q** i udari na kraju obrušavanja. Duži zalet ili veća visina obrušavanja povećavaju bonus do gornje granice. Nakon uspješnog pojačanog udarca sačekaj 1,9 sekundi prije sljedećeg.
+Za jači udarac sprintaj najmanje osam jedinica prema meti pa udari. Kao ptica usmjeri pogled prema tlu, leti naprijed i spusti se najmanje šest jedinica i udari na kraju obrušavanja. Duži zalet ili veća visina obrušavanja povećavaju bonus do gornje granice. Nakon uspješnog pojačanog udarca sačekaj 1,9 sekundi prije sljedećeg.
 
-Uđi u gusti grm označen s dva svijetlozelena pupoljka. Unutra se možeš polako kretati. Sprint ili napad te otkriva. Životinje iz močvare mogu se sakriti i zaranjanjem dublje od 3,5 jedinica. Kao riba se zaustavi uz potopljeno stablo. Kad se pojavi **Hidden**, drugi igrači izvan neposredne blizine više te ne vide. Prvi udarac iz zasjede je jači. Ako životinja pije vodu, iskok ribe može nanijeti posebno veliku štetu.
+Uđi u gusti grm označen s dva svijetlozelena pupoljka. Unutra se možeš polako kretati. Sprint ili napad te otkriva. Životinje iz močvare mogu se sakriti i zaranjanjem dublje od 3,5 jedinica. Kao riba se zaustavi uz potopljeno stablo. U zaklonu te drugi igrači izvan neposredne blizine više ne vide. Prvi udarac iz zasjede je jači. Ako životinja pije vodu, iskok ribe može nanijeti posebno veliku štetu.
 
 Za prvu zasjedu izaberi **Aquatics**. Okreni se prema južnoj obali početnog jezera i pronađi dva potopljena debla blizu ušća rijeke. Sačekaj da se iznad životinje pojavi **Drinking**. Iskoči prema njoj i napadni u zraku. Riba se sama vraća u vodu.
 
@@ -100,7 +129,7 @@ Obruče prolaziš redom, bez odbrojavanja. Svaki obični obruč donosi 16 XP-a, 
 
 ## Čuvari
 
-Na karti izaberi čuvara. Ulazak u arenu budi čuvara. Crvene oznake najavljuju napad, a tirkizna sredina prstena je sigurna. Čuvar je zaštićen dok priprema napad. Kad vidiš **Strike now!**, imaš otprilike sekundu za 30% jači udarac. Ispod polovine zdravlja napadi postaju brži i snažniji.
+Na karti izaberi čuvara. Ulazak u arenu budi čuvara. Crvene oznake najavljuju napad, a tirkizna sredina prstena je sigurna. Čuvar je zaštićen dok priprema napad. Odmah nakon napada čuvara imaš otprilike sekundu za 30% jači udarac. Ispod polovine zdravlja napadi postaju brži i snažniji.
 
 - **Cindermaw** čeka u **Ember Cave** na zapadu. Uđi na južni otvor ispod užarenih očiju. Kad vidiš crvenu liniju, izmakni se bočno.
 - **Frostwing** živi na **Frost Peak** na sjeveru. Prati tirkizne strelice i penji se uz terase. Čuvaj se bočnih ledenih krugova.
@@ -112,7 +141,7 @@ Dok se borite protiv čuvara u areni, međusobni napadi igrača su isključeni. 
 
 Za lokalni test s dva igrača prvo zaustavi obični Play. U padajućem meniju za test izaberi **Server & Clients**, odaberi dva klijenta i pokreni test. U oba prozora izaberi isti put i sačekaj da početni štit istekne. Na računaru s 8 GB RAM-a ovaj test može raditi sporo.
 
-U lokalnom testu se napredak briše nakon prekida sesije. Kod za trajnu pohranu uključuje se samo u objavljenoj igri izvan Studija. Predviđen je za znamenitosti, trofeje, pratioce i dostignute završne oblike. Trenutni XP, život, statistike, hrana i voda se ne upisuju u tu kolekciju. Za lokalno igranje ne moraš uključiti pristup API servisima.
+U lokalnom testu se napredak briše nakon prekida sesije. Kod za trajnu pohranu uključuje se samo u objavljenoj igri izvan Studija. Uz znamenitosti, trofeje, pratioce i završne oblike, igra odvojeno čuva tokene, eliksire, vrijeme isteka, otključane i odabrane skinove i tragove te potvrde kupovina. Trenutni XP, život, statistike, hrana i voda se ne upisuju u tu kolekciju. Za lokalno igranje ne moraš uključiti pristup API servisima.
 
 ## Kako procijeniti prvu partiju
 
@@ -126,6 +155,7 @@ Skripte su u `src`, generatori mape i životinja u `build`, a provjere u `test`.
 
 | Provjera | Šta prati |
 | --- | --- |
+| `lune run test/economy` | Tokeni, eliksiri, sva nalazišta, oprema, dvostruke potvrde, greške pohrane i let |
 | `lune run test/rules` | Evolucije, glad, žeđ, sprint, sposobnosti, zasjede, borbe i zajedničke nagrade |
 | `lune run test/routes` | Prelazak mostova, prepreke za napad, penjanje do krune i napadi na pojilištima |
 | `lune run test/trails` | Prolazak kroz svaki od 31 obruča od početnih lokacija |
@@ -137,4 +167,4 @@ Skripte su u `src`, generatori mape i životinja u `build`, a provjere u `test`.
 | `lune run test/checkatlas` | Izrada svijeta i modela čuvara |
 | `lune run test/package NovaKopija.rbxl` | Poređenje skripti i čvrstih prepreka u izvezenoj igri s izvornim kodom |
 
-Skripta `test/studio.luau` namijenjena je naredbi [RunScript u Studiju](https://create.roblox.com/docs/studio/cli) na privremenoj kopiji igre. Pokreće lokalni Play s jednim klijentom, provjerava svih pet puteva, smjer pogleda u kretanju, promjenu puta preko tipkovnice, prikaz ciljeva i raspored mini-karte u pet veličina. Za provjeru PvP-a drugi lik se dodaje na serveru. Za brzu provjeru svih moći i arena ta skripta daje XP i premješta testnog igrača. Tih funkcija nema u fajlu za igranje.
+Skripta `test/studio.luau` namijenjena je naredbi [RunScript u Studiju](https://create.roblox.com/docs/studio/cli) na privremenoj kopiji igre. Pokreće lokalni Play s jednim klijentom, provjerava svih pet puteva, smjer pogleda u kretanju, promjenu puta preko tipkovnice, prikaz ciljeva i raspored mini-karte u pet veličina. Provjerava i kartice inventara, kupovinu za probne tokene, aktivaciju, lokalni izgled, let i simulirane istovremene dodire. Za provjeru PvP-a drugi lik se dodaje na serveru. Za brzu provjeru svih moći i arena ta skripta daje XP i premješta testnog igrača. Tih funkcija nema u fajlu za igranje.
