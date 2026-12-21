@@ -84,6 +84,82 @@ return function(parent,layer,button,label,scale,outline)
         local deck=path(b[1],b[2],b[3]==1 and 14 or 74,b[3]==1 and 74 or 14,"E0BB7C",3)
         outline(deck,"734F36",.2,1)
     end
+    -- The small map uses the same river geometry and zone boundaries as
+    -- the atlas. Only its viewing window moves. No extra world camera.
+    function u.minimap(parent,touch)
+        local w,h,ppm=180,116,.56
+        local frame=button(parent,"Minimap","",0,0,w+10,h+10,"0A1E2B")
+        frame.AutoButtonColor=false
+        outline(frame,"79CECA",.28,1.5)
+        local window=layer(frame,"Nearby",off(5,5),off(w,h),"1C3241")
+        window.ClipsDescendants=true
+        local surface=land:Clone()
+        surface.Size=off(2*A.X*ppm,2*A.Z*ppm)
+        surface.Parent=window
+        local icons={}
+        local function landmark(site,symbol,color)
+            local m=label(window,symbol,0,0,15,15,13,color,Enum.Font.GothamBlack)
+            m.AnchorPoint=center
+            m.TextStrokeColor3=rgb("0D2031")
+            m.TextStrokeTransparency=.03
+            m.ZIndex=2
+            m.Visible=false
+            table.insert(icons,{m=m,p=site})
+        end
+        for _,p in A.marks do landmark(p,"◆","FFF4D4") end
+        for i,p in A.guardians do landmark(p,tostring(i),p.color) end
+        local function badge(name,x,z,w,h,text,color)
+            local box=layer(window,name,off(x,z),off(w,h),"0D2230",5,.08)
+            box.ZIndex=3
+            label(box,text,0,0,w,h,13,color,Enum.Font.GothamBlack)
+        end
+        badge("North",4,4,20,20,"N","EFF9E6")
+        badge("Expand",w-30,h-24,26,20,touch and "+" or "M","B7FFFA")
+        local hero=layer(window,"You",rel(.5,.5),off(21,21),"0C2634",13,.02,center)
+        hero.ZIndex=6
+        outline(hero,"56FFF3",.02,1.6)
+        local arrow=label(hero,"▲",0,0,21,21,15,"5CFFF1",Enum.Font.GothamBlack)
+        arrow.Name="Heading"
+        local goal=layer(window,"Waypoint",rel(.5,.5),off(17,17),"FFDA54",10,0,center)
+        goal.Visible=false
+        goal.ZIndex=5
+        outline(goal,"102638",.02,1.7)
+        local glyph=label(goal,"!",0,0,17,17,13,"11222C",Enum.Font.GothamBlack)
+        local function project(x,z)
+            local dx,dz=(x-w*.5),(z-h*.5)
+            local dist=math.sqrt(dx*dx+dz*dz)
+            if dist<.01 then dx,dz,dist=0,-1,1 end
+            local cap=math.max(math.abs(dx)/(w*.5-12),math.abs(dz)/(h*.5-12))
+            local factor=cap>1 and 1/cap or math.max(1,23/dist)
+            local px,pz=w*.5+dx*factor,h*.5+dz*factor
+            if px<33 and pz<33 then pz=33 end
+            if px>w-39 and pz>h-33 then pz=h-33 end
+            return px,pz,cap>1,math.deg(math.atan2(dx,-dz))
+        end
+        function u.track(pos,yaw)
+            local x,z=w*.5-pos.X*ppm,h*.5-pos.Z*ppm
+            surface.Position=off(x,z)
+            arrow.Rotation=-math.deg(yaw)
+            local p=u.current
+            goal.Visible=p~=nil
+            local gx,gz=-50,-50
+            if p then
+                local edge,heading
+                gx,gz,edge,heading=project(x+p.x*ppm,z+p.z*ppm)
+                goal.Position=off(gx,gz)
+                glyph.Text=edge and "▲" or "!"
+                glyph.Rotation=edge and heading or 0
+            end
+            for _,entry in icons do
+                local px,pz=x+entry.p.x*ppm,z+entry.p.z*ppm
+                local show=px>7 and px<w-7 and pz>7 and pz<h-7
+                    and (px-w*.5)^2+(pz-h*.5)^2>18^2 and (px-gx)^2+(pz-gz)^2>16^2
+                entry.m.Visible=show
+                if show then entry.m.Position=off(px,pz) end
+            end
+        end
+        return frame
+    end
     for i,g in A.regions do
         local title=label(map,g.name.."  "..g.min.."–"..g.max,6+154*(i-1),4,151,24,14,g.color)
         title.BackgroundColor3=rgb("0B2232")

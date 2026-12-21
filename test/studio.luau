@@ -61,6 +61,16 @@ end)
 client.Source ..= [==[
 local check=Store:WaitForChild("Check")
 local A=require(Store.Atlas)
+-- Replay held keys at the polling boundary and pass pointer samples to
+-- the same handler as the game. This code never goes into the saved place.
+local down={}
+pressed=function(k) return down[k]==true end
+local function tap(k)
+    began({KeyCode=k,UserInputType=Enum.UserInputType.Keyboard},false)
+end
+local function mouse(dx,dy)
+    changed({UserInputType=Enum.UserInputType.MouseMovement,Delta=Vector3.new(dx,dy,0)})
+end
 local overflows={}
 local heading
 check.OnClientEvent:Connect(function(op,value) if op=="facing" then heading=value end end)
@@ -112,7 +122,22 @@ local ok,err=pcall(function()
         assert(UI.hints and (gui.Hunt.Controls.Visible or UI.touch))
         checkText(gui.Hunt)
         UI.toggleHints()
+        local mini=gui.Hunt.Options.Minimap
+        expect(function() return mini.Visible and mini.Parent.Visible and mini.Nearby.Waypoint.Visible end,"live minimap "..i)
         if i==1 then
+            for _,size in {{1366,768},{390,844},{810,400},{844,390},{1024,560}} do
+                resize(size[1],size[2])
+                local width=gui.Hunt.Status.AbsoluteSize.X+mini.AbsoluteSize.X+24
+                assert(width<size[1] and mini.AbsoluteSize.Y<size[2]/3,"overlapping HUD")
+                checkText(gui.Hunt)
+            end
+            resize(1366,768)
+            tap(K.P)
+            assert(UI.confirming() and gui.Hunt.Confirm.Visible and UI.modal())
+            checkText(gui.Hunt)
+            tap(K.P)
+            assert(not UI.modal() and me.path==1)
+            print("[DK2] Passed P to open and cancel")
             rotate(-math.pi/(.0048*2),0)
             zoom=2
             expect(function()
@@ -130,8 +155,34 @@ local ok,err=pcall(function()
         down[K.W]=nil
         expect(function() return workspace.Echoes:FindFirstChild("SpiritGate") end,"ring "..i)
         checkText(gui.Hunt)
-        UI.book()
+        if i==1 then
+            local start=me.pos
+            local mapStart=mini.Nearby.Regions.Position
+            down[K.W]=true
+            local half=-math.pi/(.0048*4)
+            mouse(half,2)
+            mouse(half,-2)
+            expect(function()
+                return workspace.CurrentCamera.CFrame.LookVector.X<-.9 and
+                    me.pos.X<start.X-2 and mini.Nearby.Regions.Position~=mapStart and
+                    math.abs(mini.Nearby.You.Heading.Rotation+90)<2
+            end,"mouse turn with W held and minimap tracking")
+            heading=nil
+            check:FireServer("turn")
+            expect(function() return heading and heading.X<-.98 end,"turn while moving reaches server")
+            tap(K.LeftAlt)
+            local prev=me.pos
+            expect(function() return cursor and me.pos.X<prev.X-1.5 end,"Alt keeps W held")
+            tap(K.LeftAlt)
+            mouse(-half,0)
+            mouse(-half,0)
+            prev=me.pos
+            expect(function() return not cursor and me.pos.Z<prev.Z-1.5 and math.abs(yaw)<.02 end,"W and look after cursor release")
+            down[K.W]=nil
+        end
+        tap(K.M)
         task.wait(.42)
+        assert(not gui.Hunt.Options.Visible,"minimap should yield to atlas")
         assert(gui.Hunt.Atlas.Visible and gui.Hunt.Atlas.Terrain.You.Visible and gui.Hunt.Atlas.Terrain.Waypoint.Visible)
         checkText(gui.Hunt)
         if i==1 then
@@ -140,8 +191,8 @@ local ok,err=pcall(function()
             assert(terrain.You.ZIndex>terrain.Waypoint.ZIndex and
                 (terrain.You.AbsolutePosition-terrain.Waypoint.AbsolutePosition).Magnitude>25,"overlapping pins")
         end
-        UI.book()
-        expect(function() return gui.Hunt.Objective.Visible end,"quest pointer "..i)
+        tap(K.M)
+        expect(function() return not gui.Hunt.Atlas.Visible and mini.Parent.Visible and gui.Hunt.Objective.Visible end,"quest pointer "..i)
         check:FireServer("spirit")
         expect(function() return workspace.Echoes:FindFirstChild(A.trails[i].spirit) end,"spirit "..i)
         task.wait(.35)
@@ -188,8 +239,10 @@ local ok,err=pcall(function()
         end
         check:FireServer("exit")
         task.wait(.27)
-        send("menu")
-        expect(function() return not me and gui.WildCrown.Enabled end,"return "..i)
+        tap(K.P)
+        assert(UI.confirming())
+        tap(K.Return)
+        expect(function() return not me and gui.WildCrown.Enabled end,"P and Enter return "..i)
         task.wait(.78)
     end
     assert(next(overflows)==nil,"Text overflows: "..tostring(next(overflows)))

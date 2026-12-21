@@ -128,7 +128,7 @@ for i,path in R.paths do
     earned[i]=label(card,"★",177,12,34,29,20,gold,heavy)
     earned[i].Visible=false
 end
-local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Choose a path     •     Alt   Cursor     •     H   Controls",0,0,650,32,17,cream)
+local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Choose     •     P   Switch path     •     M   Map     •     Alt   Cursor",0,0,650,32,17,cream)
 tip.AnchorPoint=vec(.5,0)
 tip.TextStrokeTransparency=.5
 
@@ -150,17 +150,17 @@ for j,data in {{"Health","69E3AA"},{"XP",gold},{"Food","FFA66C"},{"Water","76DAF
     rows[j]={fill,value,h,data[2]}
 end
 
-local info=layer(overlay,"Options",UDim2.new(1,-12,0,7),off(158,163),ink,nil,1,vec(1,0))
+local info=layer(overlay,"Options",UDim2.new(1,-12,0,7),off(190,227),ink,nil,1,vec(1,0))
 local infoScale=scale(info)
-local open=button(info,"Map",touch and "Map" or "M   Map",0,0,158,37,"164457")
-outline(open,"6ADFDD",.37)
-local pointsBtn=button(info,"Skills",touch and "Skills" or "B   Skills",0,44,158,36,ink)
-outline(pointsBtn,muted,.62)
-local swap=button(info,"Path","Switch path",0,87,158,33,ink)
-swap.TextSize=14
-local hints=button(info,"Hints",touch and "Tips" or "H   Controls",0,126,158,30,ink)
+local open=map.minimap(info,touch)
+local swap=button(info,"Path",touch and "Switch path" or "P   Switch path",0,132,190,33,"194359")
+swap.TextSize=15
+outline(swap,"77E8D8",.46)
+local pointsBtn=button(info,"Skills",touch and "Skills" or "B  Skills",0,171,104,31,ink)
+pointsBtn.TextSize=14
+local hints=button(info,"Hints",touch and "Tips" or "H  Tips",110,171,80,31,ink)
 hints.TextSize=14
-local score=label(info,"",0,159,158,23,15,cream)
+local score=label(info,"",0,204,190,23,14,cream)
 score.TextStrokeTransparency=.12
 local confirm=layer(overlay,"Confirm",rel(.5,.48),off(388,169),ink,20,.02,middle)
 local confirmScale=scale(confirm)
@@ -169,11 +169,8 @@ outline(confirm,gold,.4)
 confirm.Visible=false
 label(confirm,"Switch paths?",0,15,388,34,23,gold,heavy)
 label(confirm,"Start at stage 1 and keep your upgrades.",0,57,388,30,15,cream)
-local cancel=button(confirm,"Stay","Stay",20,102,167,45,"385265")
-local go=button(confirm,"Leave","Switch",201,102,167,45,"A84D3D")
-swap.Activated:Connect(function() confirm.Visible=not confirm.Visible end)
-cancel.Activated:Connect(function() confirm.Visible=false end)
-go.Activated:Connect(function() confirm.Visible=false UI.send("menu") end)
+local cancel=button(confirm,"Stay",touch and "Stay" or "P   Stay",20,102,167,45,"385265")
+local go=button(confirm,"Leave",touch and "Switch" or "Enter   Switch",201,102,167,45,"A84D3D")
 
 
 local toast=layer(overlay,"Compass",UDim2.new(.5,0,0,7),off(410,59),ink,15,.09,vec(.5,0))
@@ -198,7 +195,7 @@ UI.hints=false
 actions.Visible=false
 function UI.toggleHints()
     UI.hints=not UI.hints
-    hints.Text=UI.hints and (touch and "Hide tips" or "H   Hide tips") or (touch and "Tips" or "H   Controls")
+    hints.Text=UI.hints and (touch and "Hide tips" or "H  Hide") or (touch and "Tips" or "H  Tips")
     actions.Visible=UI.hints and not touch
 end
 hints.Activated:Connect(UI.toggleHints)
@@ -249,11 +246,28 @@ function UI.stats()
     neutral()
     panel.Visible=show
 end
+function UI.switchPath()
+    if not active or active.respawn>0 then return end
+    local show=not confirm.Visible
+    dismiss()
+    neutral()
+    confirm.Visible=show
+end
+function UI.confirmSwitch()
+    if not confirm.Visible then return end
+    dismiss()
+    neutral()
+    UI.send("menu")
+end
+function UI.confirming() return confirm.Visible end
+function UI.spending() return panel.Visible end
 function UI.modal() return panel.Visible or map.visible() or confirm.Visible end
 open.Activated:Connect(UI.book)
 pointsBtn.Activated:Connect(UI.stats)
 closePanel.Activated:Connect(dismiss)
-swap.Activated:Connect(neutral)
+swap.Activated:Connect(UI.switchPath)
+cancel.Activated:Connect(dismiss)
+go.Activated:Connect(UI.confirmSwitch)
 local touchPad=layer(overlay,"Touch",UDim2.new(1,-16,1,-22),off(223,153),ink,nil,1,vec(1,1))
 local touchScale=scale(touchPad)
 touchPad.Visible=touch
@@ -328,12 +342,16 @@ function UI.resize()
 
     local unit=math.clamp(math.min(size.X/976,size.Y/495),.59,1.32)
     hudScale.Scale=unit
-    infoScale.Scale=unit
+    infoScale.Scale=math.min(unit,(size.X-258*unit-34)/190)
+    if touch and size.X>size.Y then
+        -- Keep both rows above the action buttons in short landscape views.
+        infoScale.Scale=math.min(infoScale.Scale,math.max(.5,(size.Y-78-205*math.clamp(size.Y/581,.61,1.22))/227))
+    end
     panelScale.Scale=math.min((size.X-26)/552,(size.Y-83)/376,1.25)
     actionsScale.Scale=math.min((size.X-22)/774,unit*1.05)
-    local space=(size.X-416*unit-45)/410
+    local space=(size.X-258*unit-190*infoScale.Scale-45)/410
     toastScale.Scale=math.max(.62,math.min(unit*1.1,space))
-    toast.Position=space<.62 and UDim2.new(.5,0,0,184*unit+14) or UDim2.new(.5,50*unit,0,7)
+    toast.Position=space<.62 and UDim2.new(.5,0,0,math.max(160*unit,227*infoScale.Scale)+14) or UDim2.new(.5,129*unit-95*infoScale.Scale,0,7)
     confirmScale.Scale=math.min(size.X/428,math.max(.8,unit))
     respawnScale.Scale=confirmScale.Scale
     touchScale.Scale=math.clamp(math.min(size.X/722,size.Y/581),.61,1.22)
@@ -478,7 +496,7 @@ function UI.update(s,empty,fields,yaw,units)
     row(4,s.water,100,s.water.."%")
     row(5,s.energy,s.limit,s.tired and "Tired" or s.energy.."/"..s.limit)
     score.Text=s.boss and "Team fight" or (s.truce>0 and "PvP in "..math.ceil(s.truce).." s" or "Hunts  "..s.kills..(s.shield>0 and "  ·  Shield "..math.ceil(s.shield) or ""))
-    pointsBtn.Text=(touch and "" or "B   ").."Skills"..(s.points>0 and "  +"..s.points or "")
+    pointsBtn.Text=(touch and "" or "B  ").."Skills"..(s.points>0 and " +"..s.points or "")
     pointsBtn.BackgroundColor3=rgb(s.points>0 and "995323" or ink)
     local keys=s.path==3 and "Space  Rise / Leap    Q  Dive" or (s.path==4 and "Space / Q  Fly    G  Drink" or
         (s.path==5 and "Space  Jump / Rise    Q  Dive    G  Drink" or "Space  Jump    G  Drink"))
@@ -527,7 +545,9 @@ distance.AnchorPoint=middle
 distance.Visible=false
 distance.TextStrokeColor3=rgb("091523")
 distance.TextStrokeTransparency=.1
-function UI.navigation(s,yaw)
+function UI.navigation(s,yaw,position)
+    info.Visible=not UI.modal() and s.respawn<=0
+    if info.Visible then map.track(position,yaw) end
     local p=map.current
     local show=p~=nil and not UI.modal() and not s.boss and s.respawn<=0
     waypoint.Visible=show
@@ -562,8 +582,10 @@ function UI.navigation(s,yaw)
         icon.Text="!"
         icon.Rotation=-45
     end
-    if h<195*infoScale.Scale and (x<275*infoScale.Scale or x>size.X-175*infoScale.Scale) then
-        h=math.min(204*infoScale.Scale,bottom)
+    if x<275*hudScale.Scale+52 then
+        h=math.max(h,math.min(175*hudScale.Scale+18,bottom))
+    elseif x>size.X-203*infoScale.Scale-52 then
+        h=math.max(h,math.min(234*infoScale.Scale+21,bottom))
     end
     waypoint.Position=off(x,h)
     distance.Position=off(x,h+25)

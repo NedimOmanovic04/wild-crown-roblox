@@ -404,6 +404,7 @@ function View.frame(me,dt,t,offset,yaw)
     else
         View.camera(focus,behind)
     end
+    return player.pos
 end
 function View.clear()
     for id,u in creatures do remove(u) creatures[id]=nil end

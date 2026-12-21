@@ -17,10 +17,10 @@ local cursor,focused=false,true
 local systemMenu=game:GetService("GuiService")
 local clock,turn,held,acc=0,false,false,0
 local nums={[K.One]=1,[K.Two]=2,[K.Three]=3,[K.Four]=4,[K.Five]=5}
-local down={}
+local mouseX,mouseY=0,0
 
 local function release()
-    down={}
+    mouseX,mouseY=0,0
     held=false
     turn=false
     Input.MouseIconEnabled=true
@@ -34,28 +34,46 @@ local function send(kind,arg)
 end
 UI.send=send
 UI.release=release
-local function key(k,virtual)
-    return down[k] or (virtual and UI.keys[virtual])
+-- Movement is sampled independently of mouse capture. Pressing Alt or
+-- changing a panel while holding W must not swallow the held key.
+local function pressed(k)
+    return Input:IsKeyDown(k)
 end
-Input.InputBegan:Connect(function(i,used)
-    if used then return end
+local function key(k,virtual)
+    return pressed(k) or (virtual and UI.keys[virtual])
+end
+local function hasFocus()
+    return focused and not systemMenu.MenuIsOpen and not Input:GetFocusedTextBox()
+end
+local function playing()
+    return me and me.respawn<=0 and not UI.modal() and hasFocus()
+end
+local function began(i,used)
+    if not hasFocus() then return end
+    local k=i.KeyCode
     if not me then
-        if nums[i.KeyCode] then send("choose",nums[i.KeyCode]) end
+        if not used and nums[k] then send("choose",nums[k]) end
         return
     end
-    if i.KeyCode==K.LeftAlt or i.KeyCode==K.RightAlt then
+    if UI.confirming() then
+        if k==K.P then UI.switchPath()
+        elseif k==K.Return or k==K.KeypadEnter then UI.confirmSwitch() end
+        return
+    end
+    if used then return end
+    if k==K.P then UI.switchPath() return end
+    if k==K.M then UI.book() return end
+    if k==K.B then UI.stats() return end
+    if k==K.H then UI.toggleHints() return end
+    if UI.modal() then
+        if UI.spending() and nums[k] and me.points>0 then send("up",nums[k]) end
+        return
+    end
+    if k==K.LeftAlt or k==K.RightAlt then
         cursor=not cursor
         release()
         return
     end
-    if i.KeyCode==K.H then UI.toggleHints() return end
-    if i.KeyCode==K.M then UI.book() return end
-    if i.KeyCode==K.B then UI.stats() return end
-    if UI.modal() then
-        if nums[i.KeyCode] and me.points>0 then send("up",nums[i.KeyCode]) end
-        return
-    end
-    down[i.KeyCode]=true
     if i.UserInputType==Enum.UserInputType.MouseButton2 then
         if cursor then turn=true Input.MouseBehavior=Enum.MouseBehavior.LockCurrentPosition end
     elseif i.UserInputType==Enum.UserInputType.MouseButton1 or i.KeyCode==K.F then
@@ -65,42 +83,66 @@ Input.InputBegan:Connect(function(i,used)
     elseif i.KeyCode==K.E then send("skill")
     elseif i.KeyCode==K.R then send("second")
     elseif nums[i.KeyCode] and me.points>0 then send("up",nums[i.KeyCode]) end
-end)
+end
+Input.InputBegan:Connect(began)
 Input.InputEnded:Connect(function(i)
-    down[i.KeyCode]=nil
     if i.UserInputType==Enum.UserInputType.MouseButton2 then
         turn=false
-        Input.MouseBehavior=Enum.MouseBehavior.Default
+        if cursor then Input.MouseBehavior=Enum.MouseBehavior.Default end
     elseif i.UserInputType==Enum.UserInputType.MouseButton1 or i.KeyCode==K.F then held=false end
 end)
 Input.WindowFocusReleased:Connect(function() focused=false release() end)
 Input.WindowFocused:Connect(function() focused=true end)
 systemMenu.MenuOpened:Connect(release)
+Input.TextBoxFocused:Connect(release)
 local function rotate(dx,dy)
     yaw=(yaw-dx*.0048+math.pi)%(2*math.pi)-math.pi
     angle=math.clamp(angle+dy*.0038,-.69,1.24)
 end
-Input.InputChanged:Connect(function(i)
-    if not me or UI.modal() then return end
+-- Keep every mouse event between frames. Reading just GetMouseDelta after
+-- resetting LockCenter could lose motion when keyboard input was also busy.
+local function changed(i)
+    if not playing() then return end
     if i.UserInputType==Enum.UserInputType.MouseWheel then
         zoom=math.clamp(zoom-i.Position.Z*2,2,52)
-    elseif turn and i.UserInputType==Enum.UserInputType.MouseMovement then
-        rotate(i.Delta.X,i.Delta.Y)
+    elseif i.UserInputType==Enum.UserInputType.MouseMovement and (turn or not cursor) then
+        mouseX+=i.Delta.X
+        mouseY+=i.Delta.Y
     end
-end)
+end
+Input.InputChanged:Connect(changed)
 Input.TouchMoved:Connect(function(i,used)
-    if used or not me or UI.modal() then return end
+    if used or not playing() then return end
     rotate(i.Delta.X,i.Delta.Y)
 end)
 
+local function updateLook()
+    local active=playing()
+    local lock=active and Input.MouseEnabled and not UI.touch and not cursor
+    local drag=active and cursor and turn
+    local mode=lock and Enum.MouseBehavior.LockCenter or
+        (drag and Enum.MouseBehavior.LockCurrentPosition or Enum.MouseBehavior.Default)
+    if Input.MouseBehavior~=mode then Input.MouseBehavior=mode end
+    if Input.MouseIconEnabled==lock then Input.MouseIconEnabled=not lock end
+    if lock or drag then
+        local dx,dy=mouseX,mouseY
+        if dx==0 and dy==0 then
+            local delta=Input:GetMouseDelta()
+            dx,dy=delta.X,delta.Y
+        end
+        rotate(dx,dy)
+    end
+    mouseX,mouseY=0,0
+end
+
 local function move()
+    if not playing() then wire:FireServer("move",0,0,0,false,false,false) return end
     local x=(key(K.D) and 1 or 0)-(key(K.A) and 1 or 0)+UI.stick.X
     local z=(key(K.S) and 1 or 0)-(key(K.W) and 1 or 0)+UI.stick.Y
     local lift=(key(K.Space,"jump") and 1 or 0)-((key(K.LeftControl,"down") or key(K.Q)) and 1 or 0)
     local v=vec(x,0,z)
     if v.Magnitude>1 then v=v.Unit end
     v=CFrame.Angles(0,yaw,0):VectorToWorldSpace(v)
-    if not focused or systemMenu.MenuIsOpen or UI.modal() then wire:FireServer("move",0,0,0,false,false,false) return end
     wire:FireServer("move",v.X,v.Z,lift,key(K.LeftShift,"run")==true,held or UI.keys.attack==true,key(K.G,"drink")==true,yaw)
 end
 
@@ -144,16 +186,7 @@ Run:BindToRenderStep("WildCrown",Enum.RenderPriority.Camera.Value+5,function(dt)
     local t=os.clock()
     UI.frame(t)
     if me then
-        local locked=focused and Input.MouseEnabled and not UI.touch and not UI.modal() and
-            not cursor and not systemMenu.MenuIsOpen and not Input:GetFocusedTextBox() and me.respawn<=0
-        if locked then
-            Input.MouseBehavior=Enum.MouseBehavior.LockCenter
-            local delta=Input:GetMouseDelta()
-            rotate(delta.X,delta.Y)
-        elseif not turn and Input.MouseBehavior==Enum.MouseBehavior.LockCenter then
-            Input.MouseBehavior=Enum.MouseBehavior.Default
-        end
-        if Input.MouseIconEnabled==locked then Input.MouseIconEnabled=not locked end
+        updateLook()
         acc+=dt
         if acc>=1/20 then
             acc%=1/20
@@ -162,8 +195,8 @@ Run:BindToRenderStep("WildCrown",Enum.RenderPriority.Camera.Value+5,function(dt)
         local tilt=angle
         local distance=zoom
         local offset=vec(math.sin(yaw)*math.cos(tilt),math.sin(tilt),math.cos(yaw)*math.cos(tilt))*distance
-        View.frame(me,dt,t,offset,yaw)
-        UI.navigation(me,yaw)
+        local position=View.frame(me,dt,t,offset,yaw)
+        UI.navigation(me,yaw,position or me.pos)
     else
         if not Input.MouseIconEnabled then Input.MouseIconEnabled=true end
         local a=.53+.17*math.sin(clock*.12)

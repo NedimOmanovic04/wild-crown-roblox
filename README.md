@@ -1,8 +1,14 @@
-# Wild Crown · Wildlands (v3)
+# Wild Crown · Wildlands (v4)
 
-Otvori **WildCrown-v3.rbxl** u Roblox Studiju i pokreni igru tipkom **F5** ili dugmetom **Play**. Ako vidiš samo pejzaž, u načinu si uređivanja. **Shift + F5** zaustavlja partiju. Za igranje ti je dovoljan ovaj fajl i Roblox Studio.
+Otvori **WildCrown-v4.rbxl** u Roblox Studiju i pokreni igru tipkom **F5** ili dugmetom **Play**. Ako vidiš samo pejzaž, u načinu si uređivanja. **Shift + F5** zaustavlja partiju. Za igranje ti je dovoljan ovaj fajl i Roblox Studio.
 
-Svaka verzija ima svoju Git granu. [demo-v1](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/demo-v1) sadrži prvu igru Divlja Kruna, [main](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/main) čuva Wild Crown v2, a [v3-wildlands](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v3-wildlands) sadrži Wildlands.
+Svaka verzija ima svoju Git granu. [demo-v1](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/demo-v1) sadrži prvu igru Divlja Kruna, [main](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/main) čuva Wild Crown v2, [v3-wildlands](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v3-wildlands) sadrži prvu verziju Wildlandsa, a [v4-minimap](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v4-minimap) dodaje mini-kartu, prečicu za promjenu puta i nove kontrole pogleda.
+
+## Brze kontrole u v4
+
+- **P** otvara promjenu puta. Pritisni **Enter** za povratak na izbor životinje ili ponovo **P** da nastaviš trenutnu partiju. Nakon borbe sačekaj tri sekunde. Promjenom krećeš od prvog stadija, a bodovi i nadogradnje za svaki put ostaju tokom iste sesije.
+- **M** otvara i zatvara veliku kartu. Možeš i kliknuti mini-kartu gore desno nakon što pritisneš **Alt**, ili je dodirnuti na telefonu. Sjever je gore. Tirkizna strelica prati tvoj pogled, a žuta oznaka pokazuje odabrani cilj. Za udaljeni cilj strelica se pojavi na rubu mini-karte.
+- Drži **W** i pomjeraj miš da skreneš u hodu ili sprintu. **A** i **D** služe za bočno kretanje. Ako je kursor slobodan, pritisni **Alt** da ponovo uključiš pogled mišem ili drži desnu tipku miša dok se krećeš.
 
 ![Miš i završni oblici Hellwolf, Elder Mammoth, Leviathan i Phoenix](WildCrown.png)
 
@@ -16,7 +22,7 @@ Prikaz i scena iz Blendera prikazuju četiri puta iz verzije v2. Peti put **Wetl
 4. Pritisni **M**, izaberi **Water** i prati strelicu. Na obali se zaustavi i drži **G** dok se traka vode ne napuni. Pazi na ribe koje vrebaju u plićaku.
 5. Na karti izaberi **Trail** i nastavi kroz obruče. Posljednji obruč na ovom putu je pred pećinom. Prvi put obiđi ulaz i pronađi znamenitost. Za borbu se vrati jači ili povedi prijatelja.
 
-Za novi put pritisni **5**. Kao žaba kreni ravno prema jezeru, skoči na lokvanj i zaroni držeći **Q** nakon što siđeš u vodu. Od trećeg stadija možeš izvesti zasjedu. Priđi obali pod vodom, izroni na manje od 6,5 jedinica dubine, usmjeri pogled prema plijenu i pritisni **E**. Najbolji trenutak je kad vidiš **Drinking** iznad plijena.
+Za močvarni put na početnom meniju pritisni **5**. Kao žaba kreni ravno prema jezeru, skoči na lokvanj i zaroni držeći **Q** nakon što siđeš u vodu. Od trećeg stadija možeš izvesti zasjedu. Priđi obali pod vodom, izroni na manje od 6,5 jedinica dubine, usmjeri pogled prema plijenu i pritisni **E**. Najbolji trenutak je kad vidiš **Drinking** iznad plijena.
 
 ## Kontrole
 
@@ -33,11 +39,11 @@ Za novi put pritisni **5**. Kao žaba kreni ravno prema jezeru, skoči na lokvan
 | Space u vodi ili zraku | Uspon. Kao riba blizu površine usmjeri se prema plijenu i pritisni Space za iskok. Drži F za napad. |
 | Lijevi Ctrl ili Q | Zaron ili spuštanje u letu |
 | G | Miruj na obali ili u plićaku i drži tipku 1,2 sekunde. Ptice prvo trebaju sletjeti nisko. Ribe se hidriraju u vodi. |
-| M | Karta, obruči, hrana, voda, znamenitosti i čuvari |
+| M ili klik na mini-kartu | Velika karta, obruči, hrana, voda, znamenitosti i čuvari |
 | B | Nadogradnje, opis moći i sljedeći cilj |
 | 1 do 5 | Na početku biraš put. U igri pomoću tipki 1 do 4 raspoređuješ bodove za Health, Power, Speed i Stamina. |
 | E i R | Posebne moći od trećeg i osmog stadija |
-| Switch path | Novi pokušaj od prvog oblika. Bodovi i nadogradnje za svaki put ostaju tokom iste sesije. |
+| P ili Switch path | Enter potvrđuje promjenu, a ponovni pritisak na P otkazuje. |
 
 ## Svijet i ciljevi
 
@@ -131,4 +137,4 @@ Skripte su u `src`, generatori mape i životinja u `build`, a provjere u `test`.
 | `lune run test/checkatlas` | Izrada svijeta i modela čuvara |
 | `lune run test/package NovaKopija.rbxl` | Poređenje skripti i čvrstih prepreka u izvezenoj igri s izvornim kodom |
 
-Skripta `test/studio.luau` namijenjena je naredbi [RunScript u Studiju](https://create.roblox.com/docs/studio/cli) na privremenoj kopiji igre. Pokreće lokalni Play s jednim klijentom, provjerava svih pet puteva, smjer pogleda, prikaz ciljeva i raspored interfejsa u četiri veličine. Za provjeru PvP-a drugi lik se dodaje na serveru. Za brzu provjeru svih moći i arena ta skripta daje XP i premješta testnog igrača. Tih funkcija nema u fajlu za igranje.
+Skripta `test/studio.luau` namijenjena je naredbi [RunScript u Studiju](https://create.roblox.com/docs/studio/cli) na privremenoj kopiji igre. Pokreće lokalni Play s jednim klijentom, provjerava svih pet puteva, smjer pogleda u kretanju, promjenu puta preko tipkovnice, prikaz ciljeva i raspored mini-karte u pet veličina. Za provjeru PvP-a drugi lik se dodaje na serveru. Za brzu provjeru svih moći i arena ta skripta daje XP i premješta testnog igrača. Tih funkcija nema u fajlu za igranje.
