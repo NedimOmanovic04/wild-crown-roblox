@@ -12,6 +12,10 @@
 # Local snapshot of the demo sources
 /Izvor-demo.zip
 
+# Local export bundles. The individual images and videos are tracked.
+/Promo-Wild-Crown/Wild-Crown-Promo.zip
+/Promo-Wild-Crown/Originals/Trailer-project.zip
+
 # Desktop metadata
 .DS_Store
 Thumbs.db
