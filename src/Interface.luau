@@ -9,6 +9,9 @@ local middle=vec(.5,.5)
 local ink,cream,muted,gold,sea="101F30","FFFAEB","BDD3DB","FFDB79","74EEE0"
 local bold,heavy=Enum.Font.GothamBold,Enum.Font.GothamBlack
 local touch=Input.TouchEnabled and not Input.KeyboardEnabled
+-- Studio can intercept I by itself. Shift+I reaches the same input handler.
+local studioKeys=not touch and game:GetService("RunService"):IsStudio()
+local inventoryKey=studioKeys and "Shift+I" or "I"
 local UI={touch=touch,stick=vec(0,0),keys={}}
 
 local function new(class,parent,name,properties)
@@ -128,7 +131,7 @@ for i,path in R.paths do
     earned[i]=label(card,"★",177,12,34,29,20,gold,heavy)
     earned[i].Visible=false
 end
-local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Play    •    P   Path    •    I   Inventory    •    M   Map    •    Alt   Cursor",0,0,650,32,17,cream)
+local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Play    •    P   Path    •    "..inventoryKey.."   Inventory    •    M   Map    •    Alt   Cursor",0,0,650,32,17,cream)
 tip.AnchorPoint=vec(.5,0)
 tip.TextStrokeTransparency=.5
 
@@ -177,8 +180,9 @@ local active,warning
 local bag=require(Store:WaitForChild("Backpack"))(overlay,layer,button,label,scale,outline,UI,View)
 local inventory=button(hud,"Bag","",0,167,258,40,"194359")
 outline(inventory,sea,.45)
-label(inventory,touch and "Inventory" or "I   Inventory",13,0,122,40,17,cream,heavy,true)
-local wallet=label(inventory,"…",131,0,119,40,16,gold)
+local walletX=studioKeys and 147 or 131
+label(inventory,touch and "Inventory" or inventoryKey.."  Inventory",13,0,walletX-13,40,studioKeys and 15 or 17,cream,heavy,true)
+local wallet=label(inventory,"…",walletX,0,250-walletX,40,16,gold)
 wallet.Name="Wallet"
 local timers=label(hud,"",0,208,258,24,15,sea,heavy)
 timers.TextStrokeTransparency=.1

@@ -139,6 +139,11 @@ local ok,err=pcall(function()
             local bag=UI.testBag
             local wallet=gui.Hunt.Status.Bag.Wallet
             expect(function() return wallet.Text=="200 tokens" end,"Studio balance")
+            if not UI.touch then
+                local shortcut=wallet.Parent:FindFirstChild("Text")
+                assert(shortcut.Text:find("Shift+I",1,true) and shortcut.TextFits,"Studio inventory shortcut")
+                print("[DK2] Passed Studio inventory shortcut")
+            end
             tap(K.I)
             task.wait(.25)
             local panel=gui.Hunt.Inventory.Panel

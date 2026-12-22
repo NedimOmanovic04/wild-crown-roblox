@@ -8,7 +8,7 @@ Svaka verzija ima svoju Git granu. [demo-v1](https://github.com/NedimOmanovic04/
 
 ## Brze kontrole u v5
 
-- **I** otvara i zatvara inventar. Na telefonu dodirni **Inventory** ispod statusa. U Studiju za probu imaš **200 tokena i po jedan od svakog eliksira**. Sve kupovine u Studiju troše samo probne tokene. Poslije novog pokretanja testa saldo se vraća.
+- U Studiju otvori ili zatvori inventar sa **Shift + I**. U Robloxu pritisni **I**, a na telefonu dodirni **Inventory** ispod statusa. U Studiju za probu imaš **200 tokena i po jedan od svakog eliksira**. Sve kupovine u Studiju troše samo probne tokene. Poslije novog pokretanja testa saldo se vraća.
 - Na telefonu koristi **lijevi joystick**, a desnim prstom povlači po slobodnom dijelu ekrana za pogled. Drži **Attack** za uzastopne napade ili **Sprint** za ubrzanje. **Drink** se prikazuje uz vodu, a **Skill I** i **Skill II** kad ih otključaš.
 - Kao ptica drži **W** ili pomakni joystick naprijed i usmjeri pogled prema nebu ili tlu. Kad pustiš smjer lebdiš. Bočno kretanje ostaje vodoravno.
 
@@ -68,7 +68,7 @@ Za močvarni put na početnom meniju pritisni **5**. Kao žaba kreni ravno prema
 | Lijevi Ctrl ili Q | Zaron u vodi |
 | G | Miruj na obali ili u plićaku i drži tipku 1,2 sekunde. Ptice prvo trebaju sletjeti nisko. Ribe se hidriraju u vodi. |
 | M ili klik na mini-kartu | Velika karta, obruči, hrana, voda, znamenitosti i čuvari |
-| I ili Inventory | Inventar i prodavnica |
+| I u Robloxu, Shift + I u Studiju ili dugme Inventory | Inventar i prodavnica |
 | B | Nadogradnje, opis moći i sljedeći cilj |
 | 1 do 5 | Na početku biraš put. U igri pomoću tipki 1 do 4 raspoređuješ bodove za Health, Power, Speed i Stamina. |
 | E i R | Posebne moći od trećeg i osmog stadija |
