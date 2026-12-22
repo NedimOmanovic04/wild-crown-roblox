@@ -10,7 +10,21 @@ U igri **Wild Crown** počinješ kao mala životinja i biraš svoj način preži
 | --- | --- | --- |
 | ![Miš, lisica i Hellwolf](Promo-Wild-Crown/01-Noob-vs-Pro.jpg) | ![Sardina, ajkula i Leviathan](Promo-Wild-Crown/02-Sardine-to-Leviathan.jpg) | ![Hellwolf i Leviathan ispod Phoenixa](Promo-Wild-Crown/03-Battle-for-the-Crown.jpg) |
 
-[Pogledaj široki trailer](https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Trailer-16x9.mp4) ili [otvori uspravni video za telefon](https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Short-9x16.mp4). Oba videa traju 22 sekunde. Prate evoluciju miša do Hellwolfa, skok Leviathana iz vode, let Phoenixa i duel s Elder Mammothom.
+Preuzmi [široki trailer](https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Trailer-16x9.mp4) ili [uspravni video za telefon](https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Short-9x16.mp4). Oba videa traju 22 sekunde. Prate evoluciju miša do Hellwolfa, skok Leviathana iz vode, let Phoenixa i duel s Elder Mammothom.
+
+<details>
+<summary>Pogledaj široki trailer bez zvuka</summary>
+
+![Evolucija od miša do Hellwolfa, skok iz vode, let i borba](Promo-Wild-Crown/Trailer-preview.webp)
+
+</details>
+
+<details>
+<summary>Pogledaj uspravni video bez zvuka</summary>
+
+![Uspravni prikaz evolucije, vodenog i zračnog puta te okršaja na obali](Promo-Wild-Crown/Short-preview.webp)
+
+</details>
 
 Za trailer su korišteni modeli, mapa i simulacija iz v6. Scene su režirane i prikazane izvan Roblox Studija uz posebnu kameru, grafiku i muziku. Evolucija je ubrzana za potrebe prikaza. U redovnoj partiji sam zarađuješ XP.
 

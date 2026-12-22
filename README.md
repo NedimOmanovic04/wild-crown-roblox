@@ -9,15 +9,29 @@ Start as a mouse, follow the Ember Trail and grow into a Hellwolf. Or dive under
     <td width="76%" align="center">
       <a href="https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Trailer-16x9.mp4"><img src="Promo-Wild-Crown/Trailer-frame.jpg" alt="Wild Crown trailer. Hellwolf stands at the edge of a lake." width="100%"></a>
       <br>
-      <a href="https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Trailer-16x9.mp4"><strong>Watch the trailer</strong></a> · 16:9 · 22 s
+      <a href="https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Trailer-16x9.mp4"><strong>Download trailer</strong></a> · 16:9 · 22 s
     </td>
     <td width="24%" align="center">
       <a href="https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Short-9x16.mp4"><img src="Promo-Wild-Crown/Short-frame.jpg" alt="Vertical short. Phoenix flies toward a golden Sky Trail ring." width="100%"></a>
       <br>
-      <a href="https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Short-9x16.mp4"><strong>Watch the short</strong></a> · 9:16 · 22 s
+      <a href="https://raw.githubusercontent.com/NedimOmanovic04/wild-crown-roblox/refs/heads/codex/v6-media-guide/Promo-Wild-Crown/Wild-Crown-Short-9x16.mp4"><strong>Download short</strong></a> · 9:16 · 22 s
     </td>
   </tr>
 </table>
+
+<details>
+<summary>Preview the widescreen trailer here · silent loop</summary>
+
+![The Mouse evolves into Hellwolf, Leviathan breaches the water, Phoenix flies through rings and two players duel.](Promo-Wild-Crown/Trailer-preview.webp)
+
+</details>
+
+<details>
+<summary>Preview the vertical short here · silent loop</summary>
+
+![Portrait edit following the animals through the meadow, lake, sky and a riverside duel.](Promo-Wild-Crown/Short-preview.webp)
+
+</details>
 
 Both edits follow the Mouse through eight stages, then show Leviathan breaching, Phoenix flying the Sky Trail and Hellwolf dueling Elder Mammoth. The videos use the v6 models, map and gameplay simulation. The scenes were staged and rendered offline with custom cameras, graphics and music. Evolution is sped up for the trailer.
 
