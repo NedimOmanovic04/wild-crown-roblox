@@ -1,6 +1,7 @@
 -- Wild Crown · Wildlands
 local R={
     maxRank=8, costs={65,170,340,535,770,1060,1460,260},bonusLimit=5,shieldTime=7,recoverTime=3,
+    drinkRate=25, lowNeed=25, criticalNeed=10,
     paths={
         {title="Carnivores",color="FF985B",skill="Pack Call",second="Blazing Rush",
             forms={"Mouse","Cat","Fox","Dog","Wolf","Tiger","Lion","Hellwolf"}},

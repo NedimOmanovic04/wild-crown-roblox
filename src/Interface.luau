@@ -131,7 +131,7 @@ for i,path in R.paths do
     earned[i]=label(card,"★",177,12,34,29,20,gold,heavy)
     earned[i].Visible=false
 end
-local tip=label(board,touch and "Tap a path to start your adventure." or "1 – 5   Play    •    P   Path    •    "..inventoryKey.."   Inventory    •    M   Map    •    Alt   Cursor",0,0,650,32,17,cream)
+local tip=label(board,touch and "Tap a path to start your adventure." or "1–5  Play   •   P  Path   •   "..inventoryKey.."  Inventory   •   M  Map   •   Hold C  Free look   •   Alt  Cursor",0,0,650,32,17,cream)
 tip.AnchorPoint=vec(.5,0)
 tip.TextStrokeTransparency=.5
 
@@ -191,6 +191,31 @@ notice.TextStrokeTransparency=.08
 notice.TextWrapped=true
 local bossBar=meter(hud,"Boss",4,231,250,4,"FF6C5F")
 bossBar.Parent.Visible=false
+-- Survival advice has its own space so combat notices and loot never erase it.
+local survival=layer(hud,"Survival",off(0,214),off(258,52),ink,12,.02)
+survival.Visible=false
+local rim=outline(survival,gold,.18)
+local stripe=layer(survival,"Accent",off(7,9),off(4,34),gold,2)
+local headline=label(survival,"",18,3,235,22,17,gold,heavy,true)
+headline.Name="Heading"
+local action=label(survival,"",18,25,235,22,15,cream,bold,true)
+action.Name="Action"
+local beside=false
+local shownWater
+local function advice(title,help,tint)
+    local show=title~=nil
+    if survival.Visible~=show then survival.Visible=show end
+    local dy=show and not beside and 60 or 0
+    if timers.Position.Y.Offset~=208+dy then
+        timers.Position=off(0,208+dy)
+        notice.Position=off(0,233+dy)
+        bossBar.Parent.Position=off(4,231+dy)
+    end
+    if not show then return end
+    headline.Text,action.Text=title,help
+    local color=rgb(tint)
+    stripe.BackgroundColor3,rim.Color,headline.TextColor3=color,color,color
+end
 local messageEnd=0
 local function message(txt)
     notice.Text=txt
@@ -300,11 +325,35 @@ pad.Visible=touch
 pad.Active=true
 outline(pad,"ABEFE4",.44,2)
 local knob=layer(pad,"Stick",rel(.5,.5),off(56,56),"F6E9BC",55,.14,middle)
+-- One thumb can tap to toggle, or drag from the eye for a quick glance.
+-- Construct the icon from native UI so it works without an external asset.
+local eye=button(touchPad,"FreeLook","",-41,13,68,68,ink)
+eye.Round.CornerRadius=UDim.new(.5,0)
+eye.AutoButtonColor=false
+eye.BackgroundTransparency=.08
+local eyeEdge=outline(eye,sea,.2,2)
+local lens=layer(eye,"Lens",rel(.5,.5),off(44,26),ink,nil,1,middle)
+for i=-10,10 do
+    layer(lens,"Lid",off(22+i*2,13),off(2.3,26*(1-(i/11)^2)),cream,nil,0,middle)
+end
+local iris=layer(lens,"Iris",rel(.5,.5),off(21,21),ink,11,0,middle)
+iris.ZIndex=2
+local pupil=layer(iris,"Pupil",rel(.5,.5),off(11,11),sea,6,0,middle)
+layer(pupil,"Glint",rel(.25,.22),off(4,4),cream,2,0,middle)
+local eyeTouch,eyeStart,eyeLast,wasFree,dragged
+function UI.setFreeLook(on)
+    UI.freeLook=on
+    eye.BackgroundColor3=rgb(on and "097A74" or ink)
+    eyeEdge.Color=rgb(on and gold or sea)
+    pupil.BackgroundColor3=rgb(on and gold or sea)
+end
 local drag,look,lastPosition
 local buttons={}
 function UI.resetTouch()
     UI.keys={}
     UI.stick=vec(0,0)
+    eyeTouch=nil
+    UI.setFreeLook(false)
     drag,look,lastPosition=nil,nil,nil
     knob.Position=rel(.5,.5)
     for _,entry in buttons do
@@ -315,6 +364,14 @@ end
 local function available(i)
     return UI.touch and i.UserInputType==Enum.UserInputType.Touch and active and active.respawn<=0 and not UI.modal()
 end
+local function beginEye(i)
+    if not available(i) or eyeTouch then return end
+    if look==i then look,lastPosition=nil,nil end
+    eyeTouch,eyeStart,eyeLast=i,i.Position,i.Position
+    wasFree,dragged=UI.freeLook,false
+    UI.setFreeLook(true)
+end
+eye.InputBegan:Connect(beginEye)
 local function slide(input)
     local offset=vec(input.Position.X,input.Position.Y)-pad.AbsolutePosition-pad.AbsoluteSize/2
     local normalized=offset/math.max(1,pad.AbsoluteSize.X*.36)
@@ -330,12 +387,18 @@ local function beginStick(i)
 end
 pad.InputBegan:Connect(beginStick)
 local function beginLook(i,used)
-    if used or look or i==drag or not available(i) or i.Position.X<overlay.AbsoluteSize.X*.48 then return end
+    if used or look or i==drag or i==eyeTouch or not available(i) or i.Position.X<overlay.AbsoluteSize.X*.48 then return end
     for _,entry in buttons do if entry.owner==i then return end end
     look,lastPosition=i,i.Position
 end
 local function moveFinger(i)
     if i==drag then slide(i)
+    elseif i==eyeTouch then
+        if not dragged and (i.Position-eyeStart).Magnitude<8 then return end
+        dragged=true
+        local delta=i.Position-eyeLast
+        eyeLast=i.Position
+        if UI.look then UI.look(delta.X,delta.Y) end
     elseif i==look then
         local d=i.Position-lastPosition
         lastPosition=i.Position
@@ -343,6 +406,10 @@ local function moveFinger(i)
     end
 end
 local function liftFinger(i)
+    if i==eyeTouch then
+        eyeTouch=nil
+        if dragged then UI.setFreeLook(wasFree) else UI.setFreeLook(not wasFree) end
+    end
     if i==drag then drag=nil UI.stick=vec(0,0) knob.Position=rel(.5,.5) end
     if i==look then look,lastPosition=nil,nil end
     for key,entry in buttons do
@@ -427,6 +494,9 @@ function UI.resize()
     touchScale.Scale=math.min((size.X-38)/411,math.clamp(size.Y/540,.61,1.22))
     padScale.Scale=math.min(touchScale.Scale,(size.Y-66-210*unit)/140,1.16)
     padScale.Scale=math.max(.52,padScale.Scale)
+    -- Keep short landscape screens clear of the left thumbstick.
+    beside=touch and size.Y-94-140*padScale.Scale<335*unit and size.X>528*unit+190*infoScale.Scale+32
+    survival.Position=beside and off(270,0) or off(0,214)
     map.resize(size)
     if touch then
         actions.Visible=false
@@ -444,7 +514,8 @@ function UI.inMenu(on)
     dismiss()
     messageEnd=0
     notice.Text=""
-    active,warning=nil,nil
+    active,warning,shownWater=nil,nil,nil
+    advice(nil)
     map.reset()
     UI.resetTouch()
 end
@@ -453,7 +524,6 @@ function UI.event(me,event,x,n)
     if event=="wait" then message("Wait 3 seconds after combat.")
     elseif event=="need" then
         map.need(x)
-        message(x=="food" and "Low food!" or "Low water!")
     elseif event=="point" then message("Skill point earned")
     elseif event=="trail" and x==#A.trails[me.path].gates then message(A.trails[me.path].spirit.." unlocked")
     elseif event=="trophy" then message("Medallion unlocked")
@@ -468,6 +538,54 @@ local function row(i,n,max,txt)
     rows[i][2].Text=txt
     local danger=(i==3 or i==4 or i==1) and n<max*.26
     rows[i][1].BackgroundColor3=rgb(danger and "FF585B" or rows[i][4])
+end
+local function needs(s)
+    if s.respawn>0 then return advice(nil) end
+    local hold=UI.touch and "Hold Drink" or "Hold G"
+    local wet=s.path==3 or (s.path==5 and s.swim)
+    if s.drinking then
+        return advice("Drinking…",hold.." until Water is full.",sea)
+    elseif s.holdingDrink and s.canDrink and s.water>=100 then
+        return advice("Water full","You can move again.",sea)
+    elseif wet and s.water<=R.lowNeed then
+        return advice("Hydrating…","Stay in the water.",sea)
+    end
+    local thirsty=s.water<=R.lowNeed and not wet
+    local urgent=s.water<=R.criticalNeed
+    if s.food<=R.lowNeed and (not thirsty or s.food<s.water and s.food<=R.criticalNeed) then
+        local danger=s.food<=R.criticalNeed
+        return advice(danger and "You die at 0% food!" or "You're hungry",
+            "Find food on the map.",danger and "FF8980" or gold)
+    end
+    if thirsty or (s.holdingDrink and not wet) or (s.canDrink and s.water<90 and not wet) then
+        local title=urgent and "You die at 0% water!" or thirsty and "You're thirsty" or
+            (s.canDrink and "Water nearby" or "Find a riverbank")
+        local help
+        if s.canDrink then
+            help=hold.." while standing still."
+        elseif s.path==4 then
+            help=hold.." low over water."
+        else
+            help=hold.." at the water's edge."
+        end
+        return advice(title,help,urgent and "FF8980" or thirsty and gold or "87E2FF")
+    end
+    advice(nil)
+end
+
+-- Smooth only confirmed gains between the server's 15 Hz updates.
+local function waterBar(s,dt)
+    local goal=s.water
+    if not shownWater or goal<=shownWater or s.respawn>0 then
+        shownWater=goal
+    else
+        shownWater+= (goal-shownWater)*(1-math.exp(-dt*24))
+        if goal-shownWater<.04 then shownWater=goal end
+    end
+    local amount=math.ceil(shownWater)
+    if shownWater<100 and s.drinking then amount=math.min(amount,99) end
+    row(4,shownWater,100,amount.."%")
+    if s.drinking then rows[4][1].BackgroundColor3=rgb(sea) end
 end
 local function status(s)
     local boss=s.boss
@@ -497,14 +615,15 @@ function UI.update(s,empty,fields,yaw,units)
     row(1,s.health,s.max,s.health.."/"..s.max)
     row(2,full and boss and R.costs[s.rank] or s.xp,R.costs[s.rank],full and boss and "MAX" or s.xp.."/"..R.costs[s.rank])
     row(3,s.food,100,s.food.."%")
-    row(4,s.water,100,s.water.."%")
+    needs(s)
     row(5,s.energy,s.limit,s.tired and "Tired" or s.energy.."/"..s.limit)
     score.Text=s.boss and "Team fight" or (s.truce>0 and "PvP in "..math.ceil(s.truce).." s" or "Hunts  "..s.kills..(s.shield>0 and "  ·  Shield "..math.ceil(s.shield) or ""))
+    if UI.freeLook then score.Text=touch and "Free look" or "Free look  ·  Release C" end
     pointsBtn.Text=(touch and "" or "B  ").."Skills"..(s.points>0 and " +"..s.points or "")
     pointsBtn.BackgroundColor3=rgb(s.points>0 and "995323" or ink)
     local keys=s.path==3 and "Space  Rise / Leap    Q  Dive" or (s.path==4 and "Aim to fly    G  Drink" or
         (s.path==5 and "Space  Jump / Rise    Q  Dive    G  Drink" or "Space  Jump    G  Drink"))
-    control.Text="WASD  Move    Shift  Sprint    F  Attack    Alt  Cursor    "..keys
+    control.Text="WASD  Move    Shift  Sprint    F  Attack    Hold C  Free look    "..keys
     if s.rank>=3 then
         skill.Text="E   "..path.skill..(s.cooldown>0 and "  "..math.ceil(s.cooldown).." s" or "  ✓").."      •      R   "..path.second..(not boss and "  (Stage 8)" or (s.other>0 and "  "..math.ceil(s.other).." s" or "  ✓"))
     else
@@ -531,6 +650,7 @@ function UI.update(s,empty,fields,yaw,units)
     extra.Visible=boss
     extra.Text=s.other>0 and math.ceil(s.other).." s" or "Skill II"
     drinkKey.Visible=s.canDrink and s.path~=3
+    drinkKey.BackgroundColor3=rgb(s.drinking and "097A74" or "176B8C")
     respawn.Visible=s.respawn>0
     if respawn.Visible then
         returned.Text="Respawn in "..math.ceil(s.respawn).." s"
@@ -549,8 +669,9 @@ function UI.navigation(s,yaw,position)
     touchPad.Visible=pad.Visible
     if clear then map.track(position,yaw) end
 end
-function UI.frame(t)
+function UI.frame(t,dt)
     UI.resize()
+    if active then waterBar(active,dt) end
     local times=bag.frame(t,active)
     if times then timers.Text=times end
     if top.Enabled then for _,turn in portraits do turn(t) end end

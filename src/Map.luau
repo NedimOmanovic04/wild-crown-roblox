@@ -306,9 +306,9 @@ return function(parent,layer,button,label,scale,outline)
         u.t=0
     end
     function u.sync(s,missing,units,yaw)
-        if u.restore and (u.target=="food" and s.food>26 or u.target=="water" and s.water>26) then
-            if s.food<=26 then u.target="food"
-            elseif s.water<=26 then u.target="water"
+        if u.restore and (u.target=="food" and s.food>R.lowNeed or u.target=="water" and s.water>R.lowNeed) then
+            if s.food<=R.lowNeed then u.target="food"
+            elseif s.water<=R.lowNeed then u.target="water"
             else u.target=u.restore.target u.restore=nil end
             u.t=0
         end

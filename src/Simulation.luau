@@ -43,7 +43,7 @@ return function(R,V,A,Motion,Combat)
         a.hp,a.energy=R.health(a),R.energy(a)
         a.food,a.water=100,100
         a.grounded,a.swimming,a.climbing=R.feet(a.path) and a.pos.Y>=0,a.path==3 or a.path==5 and a.pos.Y<0,false
-        a.vertical,a.drinkTime,a.seconds=0,0,0
+        a.vertical,a.seconds=0,0
         a.dead,a.target,a.leap,a.cause,a.cast=nil,nil,nil,nil,nil
         a.safe=self.time+(a.bot and 0 or R.shieldTime)
         a.moving,a.running,a.tired,a.holdDrink,a.drinking,a.attackHeld=false,false,false,false,false,false
@@ -238,31 +238,35 @@ return function(R,V,A,Motion,Combat)
         a.seconds+=dt
         local exert=a.moving and a.running and not a.tired
         a.food=max(0,a.food-dt*(exert and .69 or .355))
-        a.canDrink=M.drinkable(a)
-        a.drinking=a.holdDrink and a.canDrink and not a.moving and a.path~=3 and a.stun<=self.time
-        if (a.path==3 or a.path==5 and a.swimming) and not a.leap then
+        a.canDrink=a.path~=3 and M.drinkable(a)
+        local atBank=a.holdDrink and a.canDrink and not a.moving and a.stun<=self.time
+        local swimming=(a.path==3 or a.path==5 and a.swimming) and not a.leap
+        a.drinking=atBank and a.water<100
+        if atBank then
+            -- Credit each sip immediately. Holding the control at full water is idle.
+            if a.drinking then
+                a.water=min(100,a.water+R.drinkRate*dt)
+                if a.water>=100 then
+                    a.drinking=false
+                    self:lesson(a,2)
+                    self.events(a,"water")
+                end
+            end
+        elseif swimming then
             a.water=min(100,a.water+dt*12)
-            if a.pos.Y< -5 then self:lesson(a,2) end
         else
             a.water=max(0,a.water-dt*(exert and .94 or .49))
         end
-        if a.drinking then
-            a.drinkTime+=dt
-            if a.drinkTime>=1.2 then
-                a.water=100
-                a.drinkTime=0
-                a.thirstWarn=false
-                self:lesson(a,2)
-                self.events(a,"water")
-            end
-        else a.drinkTime=0 end
+        if swimming and a.pos.Y< -5 then self:lesson(a,2) end
         if a.food<=0 then self:fallen(a,"Hunger") return end
         if a.water<=0 then self:fallen(a,"Thirst") return end
-        if a.water<26 and not a.thirstWarn then
+        if a.water>R.lowNeed then
+            a.thirstWarn=false
+        elseif not a.thirstWarn and not a.drinking and not swimming then
             a.thirstWarn=true
             self.events(a,"need","water")
         end
-        if a.food<26 and not a.foodWarn then
+        if a.food<=R.lowNeed and not a.foodWarn then
             a.foodWarn=true
             self.events(a,"need","food")
         end

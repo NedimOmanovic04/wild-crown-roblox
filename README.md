@@ -1,12 +1,18 @@
-# Wild Crown · Wildlands (v5)
+# Wild Crown · Wildlands (v6)
 
-Otvori **WildCrown-v5.rbxl** u Roblox Studiju i pokreni igru tipkom **F5** ili dugmetom **Play**. Ako vidiš samo pejzaž, u načinu si uređivanja. **Shift + F5** zaustavlja partiju. Za igranje ti je dovoljan ovaj fajl i Roblox Studio.
+Otvori **WildCrown-v6.rbxl** u Roblox Studiju i pokreni igru tipkom **F5** ili dugmetom **Play**. Ako vidiš samo pejzaž, u načinu si uređivanja. **Shift + F5** zaustavlja partiju. Za igranje ti je dovoljan ovaj fajl i Roblox Studio.
 
 Svaka verzija ima svoju Git granu. [demo-v1](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/demo-v1) sadrži prvu igru Divlja Kruna, [main](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/main) čuva Wild Crown v2, [v3-wildlands](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v3-wildlands) sadrži prvu verziju Wildlandsa, a [v4-minimap](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v4-minimap) dodaje mini-kartu, prečicu za promjenu puta i nove kontrole pogleda.
 
 [v5-inventory](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v5-inventory) donosi inventar, kupovine, skinove, tragove i let u smjeru pogleda. Ekran tokom kretanja više nema centralni panel ni oznaku udaljenosti.
 
-## Brze kontrole u v5
+[v6-thirst-freelook](https://github.com/NedimOmanovic04/wild-crown-roblox/tree/v6-thirst-freelook) dodaje upozorenja za žeđ i glad, postepeno pijenje i slobodno pomjeranje kamere tokom kretanja.
+
+## Brze kontrole u v6
+
+- **Na računaru** drži **W** da ideš pravo. Drži i **C** dok mišem gledaš oko sebe. Kad pustiš **C**, kamera se vraća iza životinje. Smjer napada i nagib leta ostaju isti dok razgledaš.
+- **Na telefonu** drži joystick naprijed. Dodirni **oko** pored dugmadi za napad, pa povlači prstom po desnoj strani. Ponovnim dodirom oka vraćaš kameru. Za kratak pogled samo povuci prstom s oka i pusti.
+- **Za vodu** zastani uz obalu i drži **G** ili **Drink**. Traka **Water** raste dok piješ. Ako se pomjeriš ili pustiš dugme, zadržavaš već popijenu vodu.
 
 - U Studiju otvori ili zatvori inventar sa **Shift + I**. U Robloxu pritisni **I**, a na telefonu dodirni **Inventory** ispod statusa. U Studiju za probu imaš **200 tokena i po jedan od svakog eliksira**. Sve kupovine u Studiju troše samo probne tokene. Poslije novog pokretanja testa saldo se vraća.
 - Na telefonu koristi **lijevi joystick**, a desnim prstom povlači po slobodnom dijelu ekrana za pogled. Drži **Attack** za uzastopne napade ili **Sprint** za ubrzanje. **Drink** se prikazuje uz vodu, a **Skill I** i **Skill II** kad ih otključaš.
@@ -58,6 +64,7 @@ Za močvarni put na početnom meniju pritisni **5**. Kao žaba kreni ravno prema
 | --- | --- |
 | W A S D | Kretanje u odnosu na kameru |
 | Miš | Gledaš i ciljaš u smjeru životinje, čak i kad miruješ. A i D služe za bočno kretanje. |
+| Drži C ili dodirni oko | Pogledaj lijevo, desno ili iza sebe dok se krećeš u istom smjeru. |
 | Alt | Uključi ili isključi slobodan kursor za klik na dugmad. Kad je kursor slobodan, drži desnu tipku miša za pogled. |
 | Točkić miša | Zumiraj do kraja za pogled iz prvog lica. Udalji za povratak iza lika. |
 | H | Prikaži ili sakrij upute. Početno su skrivene. |
@@ -66,7 +73,7 @@ Za močvarni put na početnom meniju pritisni **5**. Kao žaba kreni ravno prema
 | Space na kopnu | Skok. Za penjanje drži smjer prema ivici i drži Space. |
 | Space u vodi | Uspon. Kao riba blizu površine usmjeri se prema plijenu i pritisni Space za iskok. Drži F za napad. |
 | Lijevi Ctrl ili Q | Zaron u vodi |
-| G | Miruj na obali ili u plićaku i drži tipku 1,2 sekunde. Ptice prvo trebaju sletjeti nisko. Ribe se hidriraju u vodi. |
+| G ili Drink | Drži dok miruješ uz vodu. Kao ptica lebdi nisko iznad vode. Ribe se hidriraju u vodi. |
 | M ili klik na mini-kartu | Velika karta, obruči, hrana, voda, znamenitosti i čuvari |
 | I u Robloxu, Shift + I u Studiju ili dugme Inventory | Inventar i prodavnica |
 | B | Nadogradnje, opis moći i sljedeći cilj |
@@ -88,6 +95,10 @@ Pritisni **M** i potraži tirkiznu strelicu **YOU**. Njen vrh pokazuje smjer pog
 Deset jezera povezuje mreža rijeka. Četiri duboke znamenitosti nalaze se između 28 i 35 jedinica ispod površine. Do njih mogu **Aquatics** i **Wetlands**. Na dnu velikih jezera potraži ljubičaste rune vrijedne 42 XP-a.
 
 ## Preživljavanje i lov
+
+Kad **Water** padne na 25%, pojavljuje se **You're thirsty** uz uputu za pijenje. Ako imaš aktivan cilj, mini-karta privremeno označava najbližu obalu. Na 10% upozorenje postaje crveno. Za glad se prikazuje uputa za pronalazak hrane.
+
+Pijenje vraća 25 postotnih bodova u sekundi. Od 25% do 100% trebaju tri sekunde. Dok piješ, protivnici te mogu lakše napasti. Kad se traka napuni, vidiš **Water full** i životinja prestaje piti. Ribe i životinje iz močvare koje plivaju same obnavljaju vodu.
 
 Kad **Food** ili **Water** padne na nulu, počinješ ponovo od prvog oblika bez XP-a. Poraz u borbi oduzima jedan stadij i trenutni XP. Nadogradnje ostaju tokom partije. Početni štit traje sedam sekundi. Divlje životinje te na početnom mjestu ostavljaju na miru do prvog pokreta, skoka, napada ili upotrebe moći. Protiv drugih igrača vrijedi samo vremenski ograničen štit. Napad na drugog igrača ili upotreba moći prekida zaštitu.
 
@@ -156,7 +167,7 @@ Skripte su u `src`, generatori mape i životinja u `build`, a provjere u `test`.
 | Provjera | Šta prati |
 | --- | --- |
 | `lune run test/economy` | Tokeni, eliksiri, sva nalazišta, oprema, dvostruke potvrde, greške pohrane i let |
-| `lune run test/rules` | Evolucije, glad, žeđ, sprint, sposobnosti, zasjede, borbe i zajedničke nagrade |
+| `lune run test/rules` | Evolucije, glad, upozorenja, postepeno punjenje vode, prekidi pijenja, sprint, zasjede i borbe |
 | `lune run test/routes` | Prelazak mostova, prepreke za napad, penjanje do krune i napadi na pojilištima |
 | `lune run test/trails` | Prolazak kroz svaki od 31 obruča od početnih lokacija |
 | `lune run test/regions` | Raspodjela svih vrsta po zonama, dubine rijeka i prohodnost grmova |
@@ -167,4 +178,4 @@ Skripte su u `src`, generatori mape i životinja u `build`, a provjere u `test`.
 | `lune run test/checkatlas` | Izrada svijeta i modela čuvara |
 | `lune run test/package NovaKopija.rbxl` | Poređenje skripti i čvrstih prepreka u izvezenoj igri s izvornim kodom |
 
-Skripta `test/studio.luau` namijenjena je naredbi [RunScript u Studiju](https://create.roblox.com/docs/studio/cli) na privremenoj kopiji igre. Pokreće lokalni Play s jednim klijentom, provjerava svih pet puteva, smjer pogleda u kretanju, promjenu puta preko tipkovnice, prikaz ciljeva i raspored mini-karte u pet veličina. Provjerava i kartice inventara, kupovinu za probne tokene, aktivaciju, lokalni izgled, let i simulirane istovremene dodire. Za provjeru PvP-a drugi lik se dodaje na serveru. Za brzu provjeru svih moći i arena ta skripta daje XP i premješta testnog igrača. Tih funkcija nema u fajlu za igranje.
+Skripta `test/studio.luau` namijenjena je naredbi [RunScript u Studiju](https://create.roblox.com/docs/studio/cli) na privremenoj kopiji igre. Pokreće lokalni Play s jednim klijentom, provjerava svih pet puteva, smjer pogleda u kretanju, promjenu puta preko tipkovnice, prikaz ciljeva i raspored mini-karte u pet veličina. Provjerava i inventar, lokalni izgled, let, držanje C, oko uz joystick, smjer napada na serveru, upozorenja za žeđ i djelimično punjenje trake preko G i dugmeta Drink. Pritisci tipki i dodiri su simulirani. Za provjeru PvP-a drugi lik se dodaje na serveru. Za brzu provjeru svih moći i arena ta skripta daje XP i premješta testnog igrača. Tih funkcija nema u fajlu za igranje.

@@ -15,7 +15,9 @@ store.Backpack.Source=string.gsub(store.Backpack.Source,"    return bag\nend",[[
 end]])
 store.Interface.Source=string.gsub(store.Interface.Source,"return UI%s*$",[[
 UI.testBag=bag
-UI.testSwipe={start=beginLook,stick=beginStick,move=moveFinger,up=liftFinger,press=pressButton}
+UI.testSwipe={start=beginLook,stick=beginStick,move=moveFinger,up=liftFinger,press=pressButton,eye=beginEye}
+UI.testWater=rows[4]
+UI.testMap=map
 UI.testMode=function(on) touch=on UI.touch=on lastSize=nil end
 return UI
 ]])
@@ -46,6 +48,11 @@ check.OnServerEvent:Connect(function(p,op,value)
         a.safe,rival.safe=0,0
     elseif op=="clearRival" then
         sim:remove(99999)
+    elseif op=="shore" then
+        a.pos=Vector3.new(-15,math.max(-.75,A.ground(-15,182)),182)
+        a.water,a.food,a.safe,a.vertical=value,88,sim.time+45,0
+        a.dash,a.rush,a.stun=0,0,0
+        a.foodAt=sim.time+45
     elseif op=="thirst" then
         a.water=.01
     elseif op=="spirit" then
@@ -109,6 +116,19 @@ local ok,err=pcall(function()
     expect(function() return gui.WildCrown.Enabled end,"menu")
     task.wait(1)
     print("[DK2] Viewport",workspace.CurrentCamera.ViewportSize)
+    local function finger(x,y)
+        return {UserInputType=Enum.UserInputType.Touch,Position=Vector3.new(x,y,0)}
+    end
+    local function thumb()
+        local pad=gui.Hunt.Movement
+        local mid=pad.AbsolutePosition+pad.AbsoluteSize/2
+        return finger(mid.X,mid.Y-pad.AbsoluteSize.Y*.36)
+    end
+    local function intersects(a,b)
+        local p,q=a.AbsolutePosition,b.AbsolutePosition
+        local r,s=p+a.AbsoluteSize,q+b.AbsoluteSize
+        return p.X<s.X and q.X<r.X and p.Y<s.Y and q.Y<r.Y
+    end
     local function resize(x,y)
         Store:SetAttribute("TestViewport",Vector2.new(x,y))
         UI.resize()
@@ -178,20 +198,20 @@ local ok,err=pcall(function()
             tap(K.I)
             expect(function() return not UI.modal() and mini.Parent.Visible end,"inventory close")
             UI.testMode(true)
-            for _,size in {{1366,768},{390,844},{810,400},{844,390},{1024,560}} do
+            for _,size in {{1366,768},{390,844},{568,320},{810,400},{844,390},{1024,560}} do
                 resize(size[1],size[2])
                 local width=gui.Hunt.Status.AbsoluteSize.X+mini.AbsoluteSize.X+24
                 assert(width<size[1] and mini.AbsoluteSize.Y<size[2]/3,"overlapping HUD")
+                local eye=gui.Hunt.Touch.FreeLook
+                assert(eye.Visible and eye:FindFirstChild("Lens") and eye.AbsoluteSize.X>=40)
+                for _,b in gui.Hunt.Touch:GetChildren() do
+                    if b:IsA("TextButton") and b~=eye then assert(not intersects(b,eye),"eye overlaps "..b.Name) end
+                end
                 checkText(gui.Hunt)
             end
             local input=UI.testSwipe
-            local pad=gui.Hunt.Movement
-            local function finger(x,y)
-                return {UserInputType=Enum.UserInputType.Touch,Position=Vector3.new(x,y,0)}
-            end
             local function fire()
-                local mid=pad.AbsolutePosition+pad.AbsoluteSize/2
-                local stick=finger(mid.X,mid.Y-pad.AbsoluteSize.Y*.35)
+                local stick=thumb()
                 local right=finger(math.max(650,gui.Hunt.AbsoluteSize.X*.72),150)
                 local attack=finger(right.Position.X+10,285)
                 input.stick(stick)
@@ -211,6 +231,22 @@ local ok,err=pcall(function()
             end
             fire()
             print("[DK2] Passed multi-touch joystick + aim + hit")
+            local glance=finger(700,220)
+            input.eye(glance)
+            input.start(glance,false)
+            local original=yaw
+            glance.Position+=Vector3.new(120,0,0)
+            input.move(glance)
+            assert(UI.freeLook and pan<-.6 and yaw==original,"eye drag")
+            input.up(glance)
+            assert(not UI.freeLook,"temporary eye drag stuck")
+            input.eye(glance)
+            input.up(glance)
+            assert(UI.freeLook)
+            UI.bag()
+            assert(not UI.freeLook and pan==0 and peek==0,"menu must release free look")
+            UI.bag()
+            print("[DK2] Passed quick glance and modal reset")
             UI.testMode(false)
             resize(1366,768)
             tap(K.P)
@@ -232,6 +268,21 @@ local ok,err=pcall(function()
             task.wait(.3)
         end
         down[K.W]=true
+        if i==1 then
+            local p=me.pos
+            tap(K.C)
+            mouse(-math.pi/(2*.0048),0)
+            expect(function()
+                return UI.freeLook and workspace.CurrentCamera.CFrame.LookVector.X<-.88 and
+                    math.abs(me.pos.X-p.X)<.6 and me.pos.Z<p.Z-2 and math.abs(yaw)<.01 and
+                    math.abs(mini.Nearby.You.Heading.Rotation+90)<2
+            end,"hold C with W goes straight while looking left")
+            heading=nil
+            check:FireServer("turn")
+            expect(function() return heading and heading.Z<-.98 end,"free look keeps server aim forward")
+            ended({KeyCode=K.C,UserInputType=Enum.UserInputType.Keyboard})
+            expect(function() return not UI.freeLook and math.abs(pan)<.01 and workspace.CurrentCamera.CFrame.LookVector.Z<-.9 end,"C release restores camera")
+        end
         expect(function() return me.xp>21 or me.rank>1 end,"real food and XP "..i)
         down[K.W]=nil
         expect(function() return workspace.Echoes:FindFirstChild("SpiritGate") end,"ring "..i)
@@ -266,6 +317,25 @@ local ok,err=pcall(function()
             UI.testMode(true)
             task.wait(.23)
             assert(gui.Hunt.Touch.Visible and not gui.Hunt.Touch.jump.Visible and not gui.Hunt.Touch.down.Visible)
+            local input=UI.testSwipe
+            local stick,eye,swipe=thumb(),finger(745,285),finger(math.max(gui.Hunt.AbsoluteSize.X*.8,800),190)
+            input.stick(stick)
+            input.eye(eye)
+            input.up(eye)
+            input.start(swipe,false)
+            local p=me.pos
+            swipe.Position+=Vector3.new(math.pi/(2*.0048*1.23),128,0)
+            input.move(swipe)
+            expect(function()
+                local view=workspace.CurrentCamera.CFrame.LookVector
+                return UI.freeLook and view.X>.73 and view.Y<-.45 and me.pos.Z<p.Z-2 and
+                    math.abs(me.pos.X-p.X)<.5 and math.abs(me.pos.Y-p.Y)<.5
+            end,"eye with joystick looks right and down without steering bird")
+            input.up(swipe)
+            input.eye(eye)
+            input.up(eye)
+            input.up(stick)
+            expect(function() return not UI.freeLook and math.abs(pan)+math.abs(peek)<.001 end,"eye tap restores flight camera")
             UI.look(0,-172)
             down[K.W]=true
             expect(function() return me.pos.Y>y+5 end,"look up to fly")
@@ -341,6 +411,43 @@ local ok,err=pcall(function()
             expect(function() return next(require(Store.Effects).active)~=nil end,"telegraph "..k)
             checkText(gui.Hunt)
             task.wait(2)
+        end
+        if i==1 then
+            local tip=gui.Hunt.Status.Survival
+            local bar=UI.testWater[1]
+            check:FireServer("shore",23)
+            expect(function() return me.canDrink and tip.Visible and tip.Heading.Text=="You're thirsty" and
+                tip.Action.Text:find("Hold G") and UI.testMap.target=="water" end,"low water and keyboard advice")
+            checkText(gui.Hunt)
+            check:FireServer("shore",9)
+            expect(function() return tip.Heading.Text:find("die at 0",1,true) end,"critical water warning")
+            down[K.G]=true
+            expect(function() return me.drinking and bar.Size.X.Scale>.15 and bar.Size.X.Scale<.48 and
+                tip.Heading.Text:find("Drinking") end,"G animates water bar")
+            down[K.G]=nil
+            expect(function() return not me.drinking and not me.holdingDrink end,"releasing G stops drinking")
+            local partial=me.water
+            task.wait(.3)
+            assert(partial>14 and partial<80 and me.water<=partial and me.water>partial-2)
+            UI.testMode(true)
+            check:FireServer("shore",20)
+            expect(function() return gui.Hunt.Touch.drink.Visible and tip.Action.Text:find("Hold Drink") end,"mobile drink advice")
+            for _,size in {{390,844},{568,320},{844,390},{1024,560}} do
+                resize(size[1],size[2])
+                assert(not intersects(tip,gui.Hunt.Movement) and not intersects(tip,gui.Hunt.Touch.FreeLook) and
+                    not intersects(tip,mini),"advice overlaps controls")
+                checkText(gui.Hunt)
+            end
+            local drink=finger(650,300)
+            UI.testSwipe.press("drink",drink)
+            expect(function() return me.drinking and bar.Size.X.Scale>.39 and bar.Size.X.Scale<.8 and
+                UI.testWater[2].Text:find("%%") end,"Drink button and partial refill")
+            checkText(gui.Hunt)
+            expect(function() return me.water==100 and bar.Size.X.Scale==1 and tip.Heading.Text=="Water full" end,"full refill and feedback",12)
+            UI.testSwipe.up(drink)
+            expect(function() return not tip.Visible and not me.drinking and UI.testMap.target~="water" end,"clear thirst and restore navigation")
+            UI.testMode(false)
+            resize(1366,768)
         end
         check:FireServer("exit")
         task.wait(.27)

@@ -42,7 +42,7 @@ include(storage,"ModuleScript","Interface")
 include(storage,"ModuleScript","Effects")
 include(storage,"ModuleScript","Map")
 include(client,"LocalScript","Play.client","Play")
-local out=args[1] or "WildCrown-v5.rbxl"
+local out=args[1] or "WildCrown-v6.rbxl"
 local bytes=rb.serializePlace(data)
 local check=rb.deserializePlace(bytes)
 assert(#check:GetService("ReplicatedStorage").Fauna:GetChildren()==40)

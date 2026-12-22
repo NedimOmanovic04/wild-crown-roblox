@@ -72,12 +72,62 @@ local function needs()
     go(a,3.1)
     a.pos=M.birth(1,-15,182)
     a.water=14
-    go(a,1.32,zero,0,false,false,true)
-    assert(a.water>99 and R.maskHas(a.missions,2))
+    go(a,1,zero,0,false,false,true)
+    assert(close(a.water,39) and a.drinking and not R.maskHas(a.missions,2))
+    go(a,.5)
+    assert(close(a.water,38.755) and not a.drinking)
+    go(a,3,zero,0,false,false,true)
+    assert(a.water==100 and R.maskHas(a.missions,2) and not a.drinking)
     a.food=40
     a.pos=M.birth(1,-146,135)
     go(a,.16)
     assert(a.food>69 and R.maskHas(a.missions,1))
+end
+local function drinking()
+    for _,path in {1,2,4,5} do
+        reset()
+        local a=add(path)
+        a.foodAt=math.huge
+        a.pos=M.birth(path,-15,182)
+        if path==4 then a.pos=v(-15,1.55,182) end
+        a.water=25.1
+        go(a,.7)
+        assert(events.need==1 and a.canDrink,"water warning path "..path)
+        local start=a.water
+        for tick=1,45 do
+            go(a,1/30,zero,0,false,false,true)
+            assert(close(a.water,start+tick*25/30,.001),"drink rate "..path)
+        end
+        assert(not events.water and a.drinking and not a.thirstWarn)
+        go(a,.1,N,0,false,false,true)
+        assert(not a.drinking and a.water<start+37.5,"movement must interrupt")
+        a.water=7
+        go(a,.5)
+        assert(events.need==2,"warning after partial recovery")
+        go(a,5,zero,0,false,false,true)
+        assert(events.water==1 and a.water==100 and not a.drinking and R.maskHas(a.missions,2))
+        go(a,.5,zero,0,false,false,true)
+        assert(events.water==1,"no repeated completion sound")
+    end
+    reset()
+    local a=add(1)
+    a.foodAt=math.huge
+    a.water=10
+    go(a,1,zero,0,false,false,true)
+    assert(a.water<10 and not a.canDrink and not a.drinking,"cannot drink on dry land")
+    a.pos=M.birth(1,-15,182)
+    a.stun=world.time+1
+    go(a,.5,zero,0,false,false,true)
+    assert(not a.drinking and a.water<9.5,"cannot drink while stunned")
+    for _,path in {3,5} do
+        reset()
+        local swimmer=add(path)
+        swimmer.pos=v(-24,-7,94)
+        swimmer.water=18
+        if path==5 then swimmer.diving=true end
+        go(swimmer,1)
+        assert(close(swimmer.water,30) and not events.need and not swimmer.drinking,"auto water "..path)
+    end
 end
 local function journey()
     reset()
@@ -127,6 +177,7 @@ local function ambush()
     reset()
     local fish=add(3,1,3,-15,168)
     local prey=add(1,2,2,-15,182)
+    prey.water=45 -- A full animal no longer performs a drinking animation.
     fish.safe,prey.safe=0,0
     fish.dir=S
     local hp=prey.hp
@@ -232,7 +283,7 @@ local function guards()
         assert(ally.hp<health,"PvP did not resume "..k.." "..tostring(p.pos).." "..tostring(ally.pos).." "..tostring(ally.safe).." "..tostring(world.time))
     end
 end
-local checks={{"all paths, XP and upgrades",firstSteps},{"survival and fatigue",needs},{"traversal",journey},{"ambush and cover",ambush},{"powers",powers},{"guardian encounters",guards}}
+local checks={{"all paths, XP and upgrades",firstSteps},{"survival and fatigue",needs},{"progressive drinks, warnings and auto hydration",drinking},{"traversal",journey},{"ambush and cover",ambush},{"powers",powers},{"guardian encounters",guards}}
 local failures=0
 for _,case in checks do
     local ok,why=pcall(case[2])
